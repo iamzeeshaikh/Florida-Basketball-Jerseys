@@ -60,6 +60,9 @@ const hasQuickQuote = isProduct
 {page.route.startsWith('/product-category/') && !page.route.includes('/page/') &&
   <link rel="stylesheet" href={`/assets/fbj-category.css?v=${ASSET_VERSION}`} />}
 {(page.styles ?? []).map((href) => <link rel="stylesheet" href={`${href}?v=${ASSET_VERSION}`} />)}
+<!-- Google Analytics 4 -->
+<script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-QDEE8XME62"></script>
+<script is:inline>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-QDEE8XME62');</script>
 </head>
 
 <body class={page.bodyClass}>
