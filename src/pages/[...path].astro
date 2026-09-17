@@ -1,7 +1,7 @@
 ---
 import pages from '../data/pages.json';
 import sitemapLinks from '../data/sitemap-links.json';
-import { rewrite, dropFontImports, dropEntranceAnimations, firstImage, markPriceAsFrom, repointDeadLinks, trailingSlashLinks } from '../lib/site.js';
+import { rewrite, dropFontImports, dropEntranceAnimations, firstImage, markPriceAsFrom, offerPrice, showStartingPrice, repointDeadLinks, trailingSlashLinks } from '../lib/site.js';
 import { applyProductContent, polishPage, splitForDesigner } from '../lib/product-sections.js';
 import { addDescriptionTab } from '../lib/product-description.js';
 import { addCategoryContent, hasCategoryContent, categoryFaqs, categorySlug }
@@ -45,7 +45,11 @@ const hasCatContent = Boolean(catSlug) && hasCategoryContent(catSlug);
 
 const html = trailingSlashLinks(repointDeadLinks(markPriceAsFrom(dropEntranceAnimations(enhanceImages(
   productSlug
-    ? addDescriptionTab(applyProductContent(page.content, productSlug), productSlug)
+    // The starting price the Offer carries goes under the <h1>, so the page
+    // states the figure its structured data claims. See site.js.
+    ? showStartingPrice(
+        addDescriptionTab(applyProductContent(page.content, productSlug), productSlug),
+        offerPrice(page.head))
     : hasCatContent
       ? addCategoryContent(polishPage(page.content), catSlug)
       : hasPageFaqs(page.route)

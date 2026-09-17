@@ -1167,3 +1167,25 @@
   opacity: .72;
   margin-right: .35em;
 }
+
+/* The product's own starting price, under its heading. The product template
+ * has no price widget, so this is the only place the page states the figure
+ * its structured data claims. */
+.fbj-price-lead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35em;
+  margin: 10px 0 0;
+  font-family: 'DM Sans', sans-serif;
+  color: #0B1F3A;
+}
+.fbj-price-lead .fbj-price-from { font-size: 13px; margin-right: 0; }
+.fbj-price-lead-amount {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  color: #F4700A;
+}
+.fbj-price-lead-unit { font-size: 13px; color: #5A6B7D; }

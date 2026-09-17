@@ -204,17 +204,102 @@ export function markPriceAsFrom(html) {
   return html.replace(WOO_PRICE, '<span class="price"><span class="fbj-price-from">From</span>$1');
 }
 
-/* The Product block comes from WordPress rather than from us, and it states
- * the same figure as a flat Offer.price -- an assertion that this is the
- * price, which the page no longer makes. AggregateOffer.lowPrice says "from"
- * in the markup the way the page says it in words, so the two agree.
+/* ── An offer Google can use ─────────────────────────────────────────────────
+ *
+ * The Product block comes from WordPress rather than from us. Saying "from" in
+ * the markup by turning it into an AggregateOffer with a lowPrice matched the
+ * wording of the page, but it cost the site every merchant listing: Google
+ * does not treat an AggregateOffer as eligible for a product rich result, so
+ * all 42 product pages and the seven category listings failed the check.
+ *
+ * So the price range goes back to being one Offer, carrying the same figure
+ * the catalogue has always quoted -- the AggregateOffer's own lowPrice, which
+ * is the site's floor rate, not a new number -- plus the fields a merchant
+ * listing is graded on. Everything stated here is stated somewhere a visitor
+ * can read it:
+ *
+ *   itemCondition  new goods; every item is made to order
+ *   priceValidUntil  a year from the build, refreshed by the next deploy
+ *   seller  the business named in the brand block and the footer
+ *   hasMerchantReturnPolicy  /refund-policy/: custom orders cannot be returned
+ *                            unless they are defective or we made the error
+ *   shippingDetails  /shipping-policy/: free to all 50 states, no minimum
+ *
+ * Nothing is invented: no delivery window is claimed here, because the
+ * published one varies with order size, and no rating or review is touched.
+ * The figure is also rendered on the product page itself (showStartingPrice)
+ * -- a price nobody can see on the page is one Google will not honour.
  */
-export function priceAsRange(head) {
-  if (!head || !head.includes('"@type":"Offer"')) return head;
-  return head.replace(
-    /\{"@type":"Offer",([^{}]*?)"price":/g,
-    '{"@type":"AggregateOffer",$1"lowPrice":',
-  );
+const OFFER_BLOCK = /\{"@type":"(?:Aggregate)?Offer",[^{}]*\}/g;
+
+/** The build date plus a year: as far out as a yearly-deployed price can claim. */
+const priceValidUntil = () => {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear() + 1, d.getUTCMonth(), d.getUTCDate()))
+    .toISOString().slice(0, 10);
+};
+
+/** The starting price a WordPress offer block states, or null if it states none. */
+export function offerPrice(head) {
+  const m = head?.match(OFFER_BLOCK);
+  if (!m) return null;
+  try {
+    const o = JSON.parse(m[0]);
+    const price = Number(o.price ?? o.lowPrice);
+    return price > 0 ? { price, currency: o.priceCurrency || 'USD' } : null;
+  } catch { return null; }
+}
+
+export function merchantOffer(head) {
+  if (!head || !/"@type":"(?:Aggregate)?Offer"/.test(head)) return head;
+  const validUntil = priceValidUntil();
+  return head.replace(OFFER_BLOCK, (block) => {
+    let o;
+    try { o = JSON.parse(block); } catch { return block; }
+    const price = Number(o.price ?? o.lowPrice);
+    // No usable figure means no offer we could stand behind; leave it alone.
+    if (!(price > 0)) return block;
+    return JSON.stringify({
+      '@type': 'Offer',
+      price: String(price),
+      priceCurrency: o.priceCurrency || 'USD',
+      url: o.url,
+      availability: o.availability || 'https://schema.org/InStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      priceValidUntil: validUntil,
+      seller: { '@type': 'Organization', name: 'Florida Basketball Jerseys', url: `${PROD_ORIGIN}/` },
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: 'US',
+        returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
+        merchantReturnLink: `${PROD_ORIGIN}/refund-policy/`,
+      },
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingRate: { '@type': 'MonetaryAmount', value: '0', currency: 'USD' },
+        shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'US' },
+      },
+    });
+  });
+}
+
+/* The product page never printed its own price. WooCommerce's price widget is
+ * not in this Elementor template -- the only "From $4.00" on the page belongs
+ * to the four related products at the bottom -- so the page said one thing to
+ * a reader and another to a crawler. The same figure the Offer carries is put
+ * under the product's <h1>, labelled the way every other price on the site is.
+ */
+const PRODUCT_H1 = /<h1[^>]*class="[^"]*elementor-heading-title[^"]*"[^>]*>[\s\S]*?<\/h1>/;
+
+export function showStartingPrice(html, offer) {
+  if (!html || !offer || html.includes('fbj-price-lead')) return html;
+  const amount = offer.currency === 'USD'
+    ? `$${offer.price.toFixed(2)}`
+    : `${offer.price.toFixed(2)} ${offer.currency}`;
+  return html.replace(PRODUCT_H1, (h1) => `${h1}\n<p class="fbj-price-lead">`
+    + '<span class="fbj-price-from">From</span>'
+    + `<span class="fbj-price-lead-amount">${amount}</span>`
+    + '<span class="fbj-price-lead-unit">per unit</span></p>');
 }
 
 /* ── Links to pages that were never built ───────────────────────────────────
