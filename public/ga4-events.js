@@ -24,8 +24,9 @@
     var f = e.target;
     if (!f || f.tagName !== "FORM") return;
     var meta = (f.id || "") + " " + (f.className || "") + " " + (f.getAttribute("action") || "") + " " + (f.getAttribute("role") || "");
-    if (/search/i.test(meta)) return;
-    send("lead_form_submit", {
+    // Search boxes and WooCommerce sort/filter dropdowns are not leads.
+    if (/search|woocommerce-ordering|orderby|filter/i.test(meta)) return;
+    send(f.dataset.gaEvent || "lead_form_submit", {
       form_id: f.id || "",
       form_name: f.getAttribute("name") || "",
       form_action: (f.getAttribute("action") || "").slice(0, 120),
