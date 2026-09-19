@@ -50,11 +50,17 @@ export function webpFor(src) {
 // decorative — each one is making a claim to the reader about payment,
 // security or copyright — so an empty alt hides that from anyone using a
 // screen reader.
+// The three card/padlock badges are dropped from the product page by
+// product-hero.js and asserted absent by scripts/live-prices.mjs, so these
+// fallbacks should never fire. They describe what the picture IS rather than
+// repeating what it claims: this site takes no card payment at all, so an alt
+// reading "all major credit cards accepted" would be the one sentence on the
+// page that a screen reader got wrong.
 const BADGE_ALT = [
   [/dmca-badge/i, 'DMCA protected — site content is registered and monitored'],
-  [/payments?\.png/i, 'Accepted payment methods: Visa, Mastercard, American Express and PayPal'],
-  [/payment-image/i, 'Secure checkout with all major credit cards accepted'],
-  [/secure-icons/i, 'Secure SSL encrypted checkout'],
+  [/payments?\.png/i, 'Card and wallet logos — this site takes no card payment; you pay cash on delivery or a PayPal invoice'],
+  [/payment-image/i, 'Card and PayPal logos — this site takes no card payment; you pay cash on delivery or a PayPal invoice'],
+  [/secure-icons/i, 'Padlock and security logos — this site is served over HTTPS and asks for no payment details'],
 ];
 
 function altFor(src) {

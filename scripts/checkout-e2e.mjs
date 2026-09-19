@@ -53,7 +53,11 @@ const check = (n, c, x) => { console.log((c ? 'PASS  ' : 'FAIL  ') + n + (c ? ''
 const BASE = `http://127.0.0.1:${PORT}`;
 const browser = await chromium.launch();
 
-for (const [label, width, height] of [['mobile-390', 390, 844], ['desktop-1440', 1440, 900]]) {
+// 360 is the narrowest Android still in the stats, 390 an iPhone 14/15, 430 a
+// Pro Max. Each one places a real order, so the flow is proved at every width
+// rather than at the one that happened to be open.
+for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 390, 844],
+                                      ['mobile-430', 430, 932], ['desktop-1440', 1440, 900]]) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const errors = [];
@@ -94,8 +98,31 @@ for (const [label, width, height] of [['mobile-390', 390, 844], ['desktop-1440',
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(400);
   await noScroll('/checkout/');
-  check(`${label} checkout offers exactly two payment methods`,
-    (await page.locator('[data-fbj-payment]').count()) === 2);
+  const payValues = await page.$$eval('[data-fbj-payment]', (els) => els.map((e) => e.value));
+  check(`${label} checkout offers exactly cash on delivery and PayPal`,
+    payValues.join(',') === 'cod,paypal', payValues);
+  check(`${label} cash on delivery is the one preselected`,
+    (await page.locator('[data-fbj-payment]:checked').inputValue()) === 'cod');
+  // 44px is the floor a thumb can hit; the radios are full-width cards, so
+  // this is about the card, not the 18px dot inside it.
+  const payBoxes = await page.$$eval('[data-fbj-payment]',
+    (els) => els.map((e) => e.closest('label').getBoundingClientRect().height));
+  check(`${label} both payment options are at least 44px tall`,
+    payBoxes.length === 2 && payBoxes.every((h) => h >= 44), payBoxes);
+  // Reachable and visibly focused without a mouse.
+  await page.focus('#fbj-pay-paypal');
+  check(`${label} the PayPal option takes keyboard focus`,
+    (await page.evaluate(() => document.activeElement.id)) === 'fbj-pay-paypal');
+  check(`${label} the focused option shows an outline`,
+    (await page.evaluate(() => {
+      const box = document.querySelector('#fbj-pay-paypal').closest('label');
+      const cs = getComputedStyle(box);
+      return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
+    })));
+  check(`${label} nothing on the checkout offers a bank transfer`,
+    !/bank[\s-]?transfer/i.test(await page.locator('#payment-method').innerText()));
+  check(`${label} no PayPal SDK, button or redirect is loaded`,
+    (await page.content()).match(/paypal\.com\/sdk|paypal-button|paypal\.com\/checkoutnow/i) === null);
   check(`${label} checkout has no card field`,
     (await page.content()).match(/card[-_ ]?number|\bcvv\b|autocomplete="[^"]*cc-/i) === null);
   const countries = await page.locator('#shipping-country option').count();
@@ -133,7 +160,7 @@ for (const [label, width, height] of [['mobile-390', 390, 844], ['desktop-1440',
   await page.fill('#shipping-phone', '4075550100');
   await page.check('#checkbox-control-1');
   await page.fill('#fbj-order-note', 'Navy and orange. Roster to follow.');
-  await page.check('#fbj-pay-bank-transfer');
+  await page.check('#fbj-pay-paypal');
   await page.click('.wc-block-components-checkout-place-order-button');
   await page.waitForURL('**/order-confirmed/', { timeout: 20000 });
   const ref = (await page.locator('[data-fbj-order-ref]').innerText()).trim();
@@ -142,8 +169,18 @@ for (const [label, width, height] of [['mobile-390', 390, 844], ['desktop-1440',
     (await page.locator('meta[name="robots"]').getAttribute('content') || '').includes('noindex'));
   check(`${label} the cart is emptied`,
     (await page.evaluate(() => localStorage.getItem('fbj_cart'))) === '[]');
-  check(`${label} the bank-transfer wording is used`,
-    (await page.locator('[data-fbj-pay-step]').innerText()).toLowerCase().includes('bank transfer'));
+  const payStep = await page.locator('[data-fbj-pay-step]').innerText();
+  check(`${label} the PayPal wording is used`, payStep.toLowerCase().includes('paypal invoice'), payStep);
+  check(`${label} the confirmation never offers a bank transfer`,
+    !/bank[\s-]?transfer/i.test(await page.locator('#order-confirmed').innerText()));
+  /* The invoice is raised AFTER the proof is approved, so its step belongs
+   * between approval and production -- the same order as the buyer's email. */
+  const stepOrder = await page.$$eval('.fbj-oc__steps li', (els) => els.map((e) => e.innerText));
+  const iApprove = stepOrder.findIndex((t) => /You approve the design/i.test(t));
+  const iInvoice = stepOrder.findIndex((t) => /PayPal invoice/i.test(t));
+  const iProd = stepOrder.findIndex((t) => /Production takes 1 to 2 weeks/i.test(t));
+  check(`${label} the PayPal step sits between approval and production`,
+    iApprove >= 0 && iInvoice === iApprove + 1 && iProd > iInvoice, { iApprove, iInvoice, iProd });
   await noScroll('/order-confirmed/');
   await page.screenshot({ path: `${OUT}/order-confirmed-${label}.png`, fullPage: false });
 
@@ -154,6 +191,6 @@ for (const [label, width, height] of [['mobile-390', 390, 844], ['desktop-1440',
 await browser.close();
 server.kill();
 sink.close();
-check('two emails per order reached the sink', mails.length === 4, mails.length);
+check('two emails per order reached the sink', mails.length === 8, mails.length);
 console.log(fail ? `\n${fail} FAILURE(S)` : '\nall browser checks pass');
 process.exit(fail ? 1 : 0);

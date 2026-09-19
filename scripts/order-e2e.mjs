@@ -15,8 +15,14 @@ import { Readable } from 'node:stream';
 const mails = [];
 // nodemailer sends quoted-printable / base64 parts; decode enough to grep.
 function decodeMail(raw) {
-  let out = raw.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/g,
-    (_m, h) => String.fromCharCode(parseInt(h, 16)));
+  const qp = raw.replace(/=\r?\n/g, '');
+  const bytes = [];
+  for (let i = 0; i < qp.length; i += 1) {
+    const hex = qp[i] === '=' && /^[0-9A-F]{2}$/.test(qp.slice(i + 1, i + 3)) && qp.slice(i + 1, i + 3);
+    if (hex) { bytes.push(parseInt(hex, 16)); i += 2; }
+    else bytes.push(...Buffer.from(qp[i], 'utf8'));
+  }
+  let out = Buffer.from(bytes).toString('utf8');
   for (const m of raw.matchAll(/Content-Transfer-Encoding: base64\n\n([A-Za-z0-9+/=\n]+)/g)) {
     try { out += '\n' + Buffer.from(m[1].replace(/\n/g, ''), 'base64').toString('utf8'); } catch (e) {}
   }
@@ -112,7 +118,48 @@ check('owner email carries the tier', /15% team discount/.test(mails[0] || ''), 
 check('owner email carries the total', /1,?738\.20|1738\.20/.test(mails[0] || ''));
 check('buyer email carries the reference', mails[1]?.includes(r.body.reference));
 check('buyer email states 1 to 2 weeks', /1 to 2 weeks after you approve the design/.test(mails[1] || ''));
-check('buyer email never mentions a card charge', !/card is charged\b(?! at any point)/i.test(mails[1] || ''));
+check('buyer email never mentions a card charge', !/card is charged\b(?! at any point| on this site)/i.test(mails[1] || ''));
+
+/* ── The order email has to lead with the payment method ────────────────────
+ *
+ * It is the line that decides what the office does next: nothing at all for
+ * cash on delivery, or raise a PayPal invoice by hand once the proof comes
+ * back approved. Buried under the address it gets missed, so it is the first
+ * row of the table and the first line of the plain-text part.
+ */
+check('owner email leads with PAYMENT: Cash on delivery',
+  /\n\nPAYMENT: Cash on delivery\n/.test(mails[0] || ''), (mails[0] || '').slice(0, 300));
+check('cash orders never mention an invoice to the buyer',
+  !/invoice/i.test(mails[1] || ''));
+{
+  const body = mails[1] || '';
+  const driver = body.indexOf('You pay cash to the driver');
+  const ship = body.indexOf('Free shipping to any address');
+  check('cash: paying the driver comes after shipping', driver > ship && ship > 0, { driver, ship });
+}
+
+const cashMails = mails.length;
+const pp = await post({ ...GOOD, payment_method: 'paypal' });
+check('a PayPal order is accepted', pp.code === 200, pp.body);
+check('the response names the method PayPal', pp.body?.payment === 'PayPal', pp.body);
+const [ppOwner, ppBuyer] = mails.slice(cashMails);
+check('owner email leads with PAYMENT: PayPal — invoice after proof approval',
+  /\n\nPAYMENT: PayPal \u2014 invoice after proof approval\n/.test(ppOwner || ''),
+  (ppOwner || '').slice(0, 300));
+/* The whole point of the owner's decision: the invoice is raised AFTER the
+ * proof is signed off, not at checkout. If that step ever drifts below
+ * production in the buyer's email, the email is promising the opposite. */
+{
+  const approve = (ppBuyer || '').indexOf('You approve the design.');
+  const invoice = (ppBuyer || '').indexOf('We email you a PayPal invoice for the order total');
+  const prod = (ppBuyer || '').indexOf('Production takes 1 to 2 weeks');
+  check('PayPal: the invoice step sits between approval and production',
+    approve > 0 && invoice > approve && prod > invoice, { approve, invoice, prod });
+  check('PayPal orders never promise a driver collects cash',
+    !/cash to the driver/i.test(ppBuyer || ''));
+  check('no PayPal order email offers a bank transfer',
+    !/bank transfer/i.test((ppOwner || '') + (ppBuyer || '')));
+}
 
 const cases = [
   ['a line under the minimum is rejected', { ...GOOD, items: JSON.stringify([{ slug: 'blue-basketball-jersey', qty: 9 }]) }, 400],
@@ -123,7 +170,12 @@ const cases = [
   ['a missing phone is rejected', { ...GOOD, phone: '' }, 400],
   ['a made-up payment method is rejected', { ...GOOD, payment_method: 'bitcoin' }, 400],
   ['a non-US country is rejected', { ...GOOD, country: 'PT' }, 400],
-  ['bank transfer is accepted', { ...GOOD, payment_method: 'bank-transfer' }, 200],
+  ['PayPal is accepted', { ...GOOD, payment_method: 'paypal' }, 200],
+  // Bank transfer was one of the two methods until PayPal replaced it. The
+  // owner never supplied bank details, so the option promised an invoice that
+  // could not be sent; an old tab still holding the page must not place one.
+  ['bank transfer is no longer a payment method', { ...GOOD, payment_method: 'bank-transfer' }, 400],
+  ['a card is not a payment method', { ...GOOD, payment_method: 'card' }, 400],
 ];
 for (const [name, fields, code] of cases) {
   const res = await post(fields);

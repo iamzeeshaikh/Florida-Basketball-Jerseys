@@ -518,16 +518,20 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
  * there. The panel is re-hydrated client-side from assets/cart-templates.json,
  * so the page's own HTML proves nothing; the template is what has to be right.
  *
- * The owner's decision is that there is no online gateway: cash on delivery or
- * bank transfer against an emailed invoice. So the two things asserted here are
- * that the choice exists, and that nothing on the page asks for a card.
+ * The owner's decision is that there is no online gateway and that money is
+ * taken only after the design proof is approved: cash on delivery, or a PayPal
+ * invoice the owner raises by hand afterwards. So what is asserted here is
+ * that the choice exists, that it is EXACTLY those two, that nothing on the
+ * page asks for a card, and that no PayPal SDK, button or redirect has crept
+ * in -- a PayPal button would charge before the proof exists, which is the one
+ * thing this arrangement is designed to avoid.
  */
 {
   const templates = JSON.parse(fs.readFileSync(path.join(DIST, 'assets/cart-templates.json'), 'utf8'));
   const checkout = templates.checkout ?? '';
   const must = [
     ['value="cod"', 'the cash-on-delivery option'],
-    ['value="bank-transfer"', 'the bank-transfer option'],
+    ['value="paypal"', 'the PayPal option'],
     ['data-fbj-payment', 'the payment radio group'],
     ['name="website"', 'the honeypot'],
     ['name="needed_by"', 'the needed-by date'],
@@ -597,6 +601,80 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
     }
     if (!h.includes('data-fbj-order-ref')) problems.push('/order-confirmed/ — shows no order reference');
   }
+
+  /* Exactly two methods, in a fixed order, with cash on delivery preselected.
+   * A third one appearing is how a gateway gets added by accident; a second
+   * `checked` is how a buyer ends up sent an invoice they never asked for. */
+  const radios = [...checkout.matchAll(/<input\b[^>]*data-fbj-payment[^>]*>/g)].map((m) => m[0]);
+  const values = radios.map((r) => (r.match(/value="([^"]*)"/) || [])[1]);
+  if (values.length !== 2 || values[0] !== 'cod' || values[1] !== 'paypal') {
+    problems.push(`checkout template — payment methods are [${values.join(', ')}], expected exactly [cod, paypal]`);
+  }
+  const checked = radios.filter((r) => /\bchecked\b/.test(r));
+  if (checked.length !== 1 || !/value="cod"/.test(checked[0] || '')) {
+    problems.push(`checkout template — ${checked.length} option(s) preselected, expected cash on delivery and nothing else`);
+  }
+  for (const [label, what] of [['Cash on delivery', 'the cash-on-delivery label'],
+                               ['PayPal', 'the PayPal label']]) {
+    if (!checkout.includes(`radio-control__label">${label}<`)) {
+      problems.push(`checkout template — ${what} does not read "${label}"`);
+    }
+  }
+}
+
+/* ── Nothing on this site offers a bank transfer, or charges at checkout ─────
+ *
+ * Bank transfer was one of the two methods until 2026-09-19. The owner never
+ * supplied bank details, so it promised an invoice nobody could send, and it
+ * has been replaced by a PayPal invoice raised after the proof is approved.
+ * Removing it from /checkout/ is the easy half: the sentence describing it was
+ * also on the FAQ, how-it-works, the policies, every product page, the design
+ * tool and llms.txt, and a page still offering it is a page contradicting the
+ * form. Tags are stripped first because the offer is usually written
+ * "or by <strong>bank transfer…", which no plain-text pattern would catch.
+ *
+ * Negations survive on purpose -- "no card, account or bank details are
+ * collected", "we do not accept bank transfers" -- so the patterns match the
+ * OFFER, not the word.
+ */
+{
+  const OFFERS_BANK = [
+    [/value="bank-transfer"/i, 'a bank-transfer payment option'],
+    [/\b(?:by|via|against|through|using|with)\s+(?:an?\s+|the\s+)?bank[\s-]?transfer/i, 'paying by bank transfer'],
+    [/\bbank[\s-]?transfers?\s+(?:details|instructions|orders?|option)\b/i, 'bank-transfer instructions'],
+    [/\b(?:our|the following|these)\s+bank\s+(?:details|account)/i, 'the seller\'s bank details'],
+    [/\bbank\s+details\s+(?:are|will be|can be)\s+(?:emailed|sent|supplied|provided)/i, 'bank details on request'],
+  ];
+  // A PayPal *button* is the other half of the owner's decision: money is
+  // taken after the proof is approved, by an invoice sent by hand. An SDK or a
+  // checkout redirect charges before the proof exists.
+  const PAYPAL_GATEWAY = [
+    [/paypal\.com\/sdk/i, 'the PayPal JS SDK'],
+    [/paypal\.com\/(?:checkoutnow|cgi-bin\/webscr|donate)/i, 'a redirect into PayPal checkout'],
+    [/data-paypal-|paypal-button|PayPalButton/i, 'a PayPal button'],
+  ];
+  const strip = (h) => h
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&rsquo;/g, "'")
+    .replace(/\s+/g, ' ');
+
+  const surfaces = pages.map((f) => [f, fs.readFileSync(f, 'utf8')]);
+  surfaces.push([path.join(DIST, 'llms.txt'), fs.readFileSync(path.join(DIST, 'llms.txt'), 'utf8')]);
+  surfaces.push([path.join(DIST, 'assets/cart-templates.json'),
+                 fs.readFileSync(path.join(DIST, 'assets/cart-templates.json'), 'utf8')]);
+
+  let bank = 0;
+  for (const [file, raw] of surfaces) {
+    const text = strip(raw);
+    for (const [re, what] of OFFERS_BANK) {
+      if (re.test(raw) || re.test(text)) { problems.push(`${file} — still offers ${what}`); bank += 1; }
+    }
+    for (const [re, what] of PAYPAL_GATEWAY) {
+      if (re.test(raw)) problems.push(`${file} — carries ${what}; money is taken only after the proof is approved`);
+    }
+  }
+  console.log(`  pages offering bank transfer: ${bank} of ${surfaces.length} surfaces`);
 }
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);

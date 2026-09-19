@@ -27,6 +27,14 @@ const BANNED = [
   [/\bconfigurator\b/i, 'the word configurator'],
   [/\bsecure checkout\b/i, '"secure checkout"'],
   [/there are no payment methods/i, 'the dead-end payment notice'],
+  /* Bank transfer stopped being a payment method on 2026-09-19: the owner
+   * never supplied bank details, so it promised an invoice nobody could send.
+   * A live page still offering it contradicts the checkout form. The OK_DENIAL
+   * guard above keeps "we do not accept bank transfers" legal. */
+  [/\b(?:by|via|against|through|using|with)\s+(?:an?\s+|the\s+)?bank[\s-]?transfer/i, 'an offer to pay by bank transfer'],
+  /* The owner invoices through PayPal by hand, after the proof is approved.
+   * An SDK or a checkout redirect on a live page would charge up front. */
+  [/paypal\.com\/(?:sdk|checkoutnow|cgi-bin\/webscr)/i, 'a PayPal SDK or checkout redirect'],
 ];
 const OK_DENIAL = /\b(?:no|not|never|cannot|do not|does not)\b[^.]{0,40}$/i;
 const BD_OK = /(respond|response|answer|answered|reply|replies|claim|refund|process|investigat|enquir|inquir)/i;

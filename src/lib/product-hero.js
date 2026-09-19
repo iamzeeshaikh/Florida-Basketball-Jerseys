@@ -400,7 +400,7 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
             <li><strong>Free design proof</strong> before anything is produced &mdash; unlimited revisions, no charge</li>
             <li><strong>Free shipping</strong> to every address in all 50 US states</li>
             <li><strong>Minimum ${MINIMUM_QTY} ${esc(unit)}</strong>, with the team discount starting at 12</li>
-            <li><strong>No online payment</strong> &mdash; pay cash on delivery, or by bank transfer after we invoice you</li>
+            <li><strong>No online payment</strong> &mdash; pay cash on delivery, or by a PayPal invoice we email you after you approve your proof</li>
           </ul>
           <div class="fbj-buy__trust-row">
             ${badges}
@@ -454,10 +454,11 @@ export function quickAnswers(slug, title) {
     },
     {
       q: 'How do we pay?',
-      a: 'There is no online payment on this site and no card is ever charged. '
+      a: 'There is no online payment on this site and no card is ever charged here. '
         + 'Choose cash on delivery and you pay the driver when the order arrives, or choose '
-        + 'bank transfer and we email you an invoice. No card or bank details are asked for '
-        + 'or stored here.',
+        + 'PayPal and we email you a PayPal invoice once you have approved your design proof. '
+        + 'Either way nothing is due before you have seen and approved the proof, and no card '
+        + 'or bank details are asked for or stored here.',
     },
     {
       q: 'What does shipping cost?',

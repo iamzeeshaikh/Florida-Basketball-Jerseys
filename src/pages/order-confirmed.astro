@@ -66,7 +66,8 @@ const STEPS = [
       <p class="fbj-oc__lede">
         Thank you — your order is with us and a confirmation is on its way to your inbox.
         <strong>Nothing has been charged.</strong> This website takes no online payment at all:
-        you pay cash on delivery, or by bank transfer once we email you an invoice.
+        you pay cash on delivery, or against a PayPal invoice we email you once you have approved
+        your design proof.
       </p>
 
       <div class="fbj-oc__ref" data-fbj-order role="status" aria-live="polite">
@@ -84,9 +85,9 @@ const STEPS = [
           <li><strong>{s.t}.</strong> {s.d}</li>
         ))}
         <li data-fbj-pay-step>
-          <strong>You pay.</strong> Cash to the driver when the order arrives, or by bank transfer
-          against the invoice we email you. No card is charged at any point, and this site stores
-          no payment details.
+          <strong>You pay.</strong> Cash to the driver when the order arrives, or against the
+          PayPal invoice we email you after you approve your proof. No card is charged on this
+          site at any point, and it stores no payment details.
         </li>
       </ol>
 
@@ -128,10 +129,19 @@ const STEPS = [
           ? bits.join(' · ') + '. We have emailed you a copy — quote this reference in anything you send us.'
           : 'We have emailed you a copy — quote this reference in anything you send us.';
       }
-      if (payStep && order.payment && /bank/i.test(order.payment)) {
-        payStep.innerHTML = '<strong>You pay by bank transfer.</strong> We email you an invoice with '
-          + 'the transfer details once your design is approved. No card is charged at any point, and '
-          + 'this site stores no payment details.';
+      // PayPal is invoiced by hand once the proof is signed off, so its step
+      // belongs between "You approve the design" and production — not at the
+      // end, where cash on delivery belongs. The list is static for cash and
+      // gains one <li> in the middle for PayPal.
+      if (payStep && order.payment && /paypal/i.test(order.payment)) {
+        payStep.innerHTML = '<strong>You pay the PayPal invoice.</strong> It is emailed to you once '
+          + 'your design proof is approved, and you pay it in your own time. There is no payment '
+          + 'button on this website and it stores no payment details.';
+        var approve = payStep.parentNode && payStep.parentNode.children[1];
+        if (approve) {
+          var moved = payStep.parentNode.removeChild(payStep);
+          approve.parentNode.insertBefore(moved, approve.nextSibling);
+        }
       } else if (payStep && order.payment) {
         payStep.innerHTML = '<strong>You pay cash on delivery.</strong> Hand the amount to the driver '
           + 'when the order arrives. No card is charged at any point, and this site stores no '

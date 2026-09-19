@@ -131,7 +131,7 @@ function specRows(slug) {
   rows.push(['Production time', `${TURNAROUND_SENTENCE}. There is no rush service at any price.`]);
   rows.push(['Design and proofing', 'Free, with unlimited revisions. Nothing is produced until you approve the digital proof.']);
   rows.push(['Shipping', 'Free to every address in all 50 US states.']);
-  rows.push(['Payment', 'Cash on delivery, or bank transfer against an invoice we email. No card is taken on this site.']);
+  rows.push(['Payment', 'Cash on delivery, or a PayPal invoice we email you after you approve your proof. No card is taken on this site.']);
 
   return rows;
 }

@@ -11,10 +11,14 @@
  * ── What this is ─────────────────────────────────────────────────────────────
  * The owner's decision, the same one taken on texasfootballuniforms.com: no
  * online payment gateway at all. An order is placed here and paid afterwards,
- * either cash to the driver on delivery or by bank transfer against an invoice
- * we email. **Nothing on this site ever asks for or stores a card number, a
- * bank account or any other payment credential**, which is also why this
- * endpoint is a form handler and not a payment integration.
+ * either cash to the driver on delivery or against a PayPal invoice the owner
+ * sends by hand **after the design proof has been approved**. That ordering is
+ * deliberate: these are custom-made goods, and money taken before the buyer
+ * has signed off a proof is money that loses a dispute. So there is no PayPal
+ * SDK, no client id, no button and no redirect anywhere on this site.
+ * **Nothing here ever asks for or stores a card number, a bank account or any
+ * other payment credential**, which is also why this endpoint is a form
+ * handler and not a payment integration.
  *
  * ── The one rule that matters ────────────────────────────────────────────────
  * Every price is recomputed here from api/_catalog.js. The browser posts what
@@ -35,10 +39,15 @@ const PAYMENT_METHODS = {
   cod: {
     label: 'Cash on delivery',
     detail: 'Pay the driver when the order arrives.',
+    // The first line of the order email. It decides what the office does next
+    // — nothing, versus send an invoice — so it is a fixed string, printed
+    // above the reference rather than buried among the address fields.
+    banner: 'Cash on delivery',
   },
-  'bank-transfer': {
-    label: 'Bank transfer',
-    detail: 'We email you an invoice with the payment details.',
+  paypal: {
+    label: 'PayPal',
+    detail: 'We email you a PayPal invoice once you approve your design proof.',
+    banner: 'PayPal \u2014 invoice after proof approval',
   },
 };
 
@@ -192,9 +201,9 @@ export default async function handler(req, res) {
     + ` = ${money(l.total)}`).join('\n');
 
   const rows = [
+    ['PAYMENT', method.banner],
     ['Order reference', ref],
     ['Order total', `${money(priced.total)} ${CURRENCY}`],
-    ['Payment', `${method.label} — ${method.detail}`],
     ['Items', lineText],
     ['Subtotal', money(priced.subtotal)],
     ['Shipping', 'Free (United States)'],
@@ -210,7 +219,7 @@ export default async function handler(req, res) {
     ['Placed from', get('page_url') || `${SITE}/checkout/`],
   ];
 
-  const subject = `New order ${ref} — ${money(priced.total)} — Florida Basketball Jerseys`;
+  const subject = `New order ${ref} — ${money(priced.total)} — ${method.label} — Florida Basketball Jerseys`;
   const mail = transport();
 
   try {
@@ -259,17 +268,23 @@ export default async function handler(req, res) {
  * told nothing is charged yet needs the next five steps to be identical
  * wherever they read them.
  */
-const NEXT_STEPS = [
-  'We email you a free design proof — no charge, and nothing is produced until you are happy with it.',
-  'You approve the design.',
-  'Production takes 1 to 2 weeks after you approve the design.',
-  'Free shipping to any address in the United States.',
-];
-
-function paymentStep(method) {
-  return method.label === 'Cash on delivery'
-    ? 'You pay cash to the driver when the order arrives. Nothing is charged before then.'
-    : 'We email you an invoice with the bank transfer details. Nothing is charged to a card at any point.';
+function nextSteps(method) {
+  const steps = [
+    'We email you a free design proof — no charge, and nothing is produced until you are happy with it.',
+    'You approve the design.',
+  ];
+  // The invoice is sent by hand, from PayPal, once the proof is signed off —
+  // which is why it sits here and not at the end. Putting it after production
+  // would be a different promise from the one the checkout made.
+  if (method.label === 'PayPal') {
+    steps.push('We email you a PayPal invoice for the order total. You pay it in your own time — there is no card field and no payment button on this website.');
+  }
+  steps.push('Production takes 1 to 2 weeks after you approve the design.');
+  steps.push('Free shipping to any address in the United States.');
+  if (method.label === 'Cash on delivery') {
+    steps.push('You pay cash to the driver when the order arrives. Nothing is charged before then.');
+  }
+  return steps;
 }
 
 function buyerText({ ref, name, method, priced, address, lineText }) {
@@ -291,8 +306,7 @@ Shipping to:
 ${address}
 
 What happens next
-${NEXT_STEPS.map((s, i) => `${i + 1}. ${s}`).join('\n')}
-${NEXT_STEPS.length + 1}. ${paymentStep(method)}
+${nextSteps(method).map((s, i) => `${i + 1}. ${s}`).join('\n')}
 
 Nothing has been charged and this website never takes a card payment.
 
@@ -310,7 +324,7 @@ function buyerHtml({ ref, name, method, priced, address }) {
     `<td style="padding:6px 12px 6px 0;text-align:right">${l.qty}</td>` +
     `<td style="padding:6px 12px 6px 0;text-align:right">${money(l.unit)}</td>` +
     `<td style="padding:6px 0;text-align:right">${money(l.total)}</td></tr>`).join('');
-  const steps = NEXT_STEPS.concat(paymentStep(method))
+  const steps = nextSteps(method)
     .map((s) => `<li style="margin:0 0 6px">${esc(s)}</li>`).join('');
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1A2B3C">
 <p>Hi ${esc(name)},</p>

@@ -32,8 +32,17 @@
    * /ga4-events.js handles the site's link and form events, but it has no way
    * to know what a cart is worth: it reads attributes off the element that was
    * clicked. The three ecommerce events carry a value, so they are sent from
-   * here, where the number is already computed, using GA4's own recommended
-   * names -- add_to_cart, begin_checkout and purchase.
+   * here, where the number is already computed.
+   *
+   * add_to_cart and begin_checkout are GA4's own recommended names and mean
+   * exactly what GA4 says they mean. The third one is NOT called `purchase`.
+   * Nothing is charged when an order is placed here: the buyer still has to
+   * approve a design proof, and only then is cash collected on delivery or a
+   * PayPal invoice sent. A `purchase` event would put unpaid money into GA4's
+   * revenue reports and into any Ads conversion built on it, weeks before it
+   * exists and including the orders that never get approved. `place_order`
+   * carries the same transaction_id, value and items, so the number is still
+   * there to report on -- it just is not labelled as revenue.
    */
   function ga(name, params) {
     try {
@@ -462,7 +471,7 @@
   function bindCheckout(panel) {
     var form = panel.querySelector('form.wc-block-checkout__form');
     // ga4-events.js fires lead_form_submit on every non-search form submit.
-    // This form reports its own purchase event with a value, so it opts out
+    // This form reports its own place_order event with a value, so it opts out
     // rather than counting the same order twice under two names.
     if (form) form.setAttribute('data-ga-skip', '');
 
@@ -618,7 +627,7 @@
           throw new Error((r.body && r.body.message)
             || 'We could not place your order just now. Please call us or send it by WhatsApp and we will take it down.');
         }
-        ga('purchase', {
+        ga('place_order', {
           transaction_id: r.body.reference,
           currency: r.body.currency || 'USD',
           value: typeof r.body.total === 'number' ? r.body.total : value,

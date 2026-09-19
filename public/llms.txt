@@ -28,7 +28,7 @@ https://floridabasketballjerseys.com/sitemap.xml
 1. Send a quote request with your roster count, team colors, sizes and the date you need the kit. No payment details are asked for and none are taken on this site.
 2. We reply with pricing and a free digital design proof. Nothing is charged to get one.
 3. You approve the proof in writing. You can change or cancel anything up to this point.
-4. We confirm the order and production begins — 1 to 2 weeks. Payment is settled directly with us, by cash on delivery or by bank transfer against an invoice we email you; no card is taken at any point. Custom-made goods cannot be cancelled once production has started.
+4. We confirm the order and production begins — 1 to 2 weeks. Payment is settled directly with us, by cash on delivery or against a PayPal invoice we email you once you have approved your proof; no card is taken on this website at any point. Custom-made goods cannot be cancelled once production has started.
 5. We ship free to any address in all 50 states.
 
 ## The questions we are asked first
@@ -78,11 +78,11 @@ invoice.
 - Fabrics: sublimation polyester (about 155 GSM), athletic mesh (about 125 GSM), moisture-wicking poly/spandex (about 145 GSM) and bonded reversible double-layer (about 240 GSM total). Which fabrics a product is offered in is listed on its own page.
 - Service area: the whole state of Florida, with dedicated pages for 20 cities — Miami, Orlando, Jacksonville, Tampa, Tallahassee, St. Petersburg, Clearwater, Fort Lauderdale, Gainesville, Hialeah, Hollywood, Pembroke Pines, Lakeland, West Palm Beach, Cape Coral, Coral Springs, Pompano Beach, Port St. Lucie, Miramar and Palm Bay. Delivery is free across all 50 states, not only Florida.
 - Pricing: every product page publishes a starting price per piece in USD, and the same number appears in that page's Product schema and in the cart. It is a starting rate, not a finished quote: quantity, fabric and decoration are settled on the written quote.
-- Payment: there is no payment gateway, no card field and no stored card anywhere on this site, and no card is accepted off it either. An order is paid cash on delivery, or by bank transfer after we email you an invoice. Nothing is owed until you have approved your proof, and the amount is confirmed in your written quote.
+- Payment: there is no payment gateway, no card field, no PayPal button and no stored card anywhere on this site. There are exactly two ways to pay, chosen at checkout: cash on delivery, or a PayPal invoice we email you by hand once you have approved your design proof. Nothing is owed until you have approved that proof, and the amount is confirmed in your written quote.
 - Reply time: every enquiry is answered within 24 hours.
 - Returns: custom-printed goods cannot be returned once produced. If we made a production error or the order arrives damaged, contact us within 7 days of delivery with photos and we reprint or refund at no cost; claims are answered within 3 business days. Full terms at /refund-policy/.
 - Re-orders: your approved design is kept on file, so a jersey added mid-season is produced from the same file and matches.
-- What we do NOT do: there is no online payment of any kind — no checkout, no card field, no gateway, no PayPal, and no card payment offline either. An order is paid cash on delivery, or by bank transfer after we email you an invoice, and only after you have approved your proof.
+- What we do NOT do: nothing is charged on this website — no card field, no gateway, no PayPal button, no redirect to PayPal, and no card payment offline either. An order is paid cash on delivery, or against a PayPal invoice we send by hand, and only after you have approved your proof. We do not take bank transfers.
 
 ## Key URLs
 

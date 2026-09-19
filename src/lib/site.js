@@ -223,6 +223,10 @@ export function markPriceAsFrom(html) {
  *   itemCondition  new goods; every item is made to order
  *   priceValidUntil  a year from the build, refreshed by the next deploy
  *   seller  the business named in the brand block and the footer
+ *   acceptedPaymentMethod  the two the checkout actually offers, and only
+ *                          those two: cash on delivery, and a PayPal invoice
+ *                          sent after the design proof is approved. No card
+ *                          method is listed because none is accepted.
  *   hasMerchantReturnPolicy  /refund-policy/: custom orders cannot be returned
  *                            unless they are defective or we made the error
  *   shippingDetails  /shipping-policy/: free to all 50 states, no minimum
@@ -273,6 +277,14 @@ export function merchantOffer(head) {
       url: o.url,
       availability: o.availability || 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition',
+      // GoodRelations URIs: schema.org's own PaymentMethod enumeration still
+      // points at them, and they are the only vocabulary that has a term for
+      // cash on delivery. Truthful because these are the two the checkout
+      // offers -- see api/order.js, which rejects anything else.
+      acceptedPaymentMethod: [
+        'http://purl.org/goodrelations/v1#COD',
+        'http://purl.org/goodrelations/v1#PayPal',
+      ],
       priceValidUntil: validUntil,
       seller: { '@type': 'Organization', name: 'Florida Basketball Jerseys', url: `${PROD_ORIGIN}/` },
       hasMerchantReturnPolicy: {
