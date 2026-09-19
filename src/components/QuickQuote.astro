@@ -19,7 +19,7 @@ const { productName = '', pageTitle = '' } = Astro.props;
       <p class="fbj-qq-note">Free design &middot; free USA shipping &middot; 10-piece minimum &middot; we reply within 24 hours</p>
     </div>
 
-    <form class="fbj-qq-form" method="post" action="/api/quote" enctype="multipart/form-data" novalidate>
+    <form class="fbj-qq-form" method="post" action="/api/quote/" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="referer_title" value={pageTitle} />
       <input type="hidden" name="page_url" value="" data-fill="url" />
       <div class="fbj-qq-hp" aria-hidden="true">

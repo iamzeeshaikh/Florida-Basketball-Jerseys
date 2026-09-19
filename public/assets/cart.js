@@ -16,7 +16,7 @@
  * The owner's decision is that there is no online gateway and never will be:
  * an order is placed here and paid afterwards, in cash on delivery or by bank
  * transfer against an invoice we email. So "Place Order" now posts the cart to
- * /api/order, which re-prices every line server-side, emails the order and the
+ * /api/order/, which re-prices every line server-side, emails the order and the
  * buyer's confirmation, and hands back a reference. No card field exists
  * anywhere in this file, and none ever should.
  */
@@ -604,7 +604,11 @@
     var value = total();
     var items = gaItems(ls);
 
-    fetch('/api/order', { method: 'POST', body: fd })
+    // The trailing slash matters: vercel.json sets trailingSlash, so
+    // /api/order 308s to /api/order/ and the whole multipart body -- an
+    // artwork file included -- is uploaded twice. public/assets/fbj.js
+    // already posts to /api/quote/ for the same reason.
+    fetch('/api/order/', { method: 'POST', body: fd })
       .then(function (r) {
         return r.json().catch(function () { return {}; })
           .then(function (j) { return { ok: r.ok, body: j }; });

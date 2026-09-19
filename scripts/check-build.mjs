@@ -89,8 +89,10 @@ const OLD_WINDOW = [
  * to sit next to one of the things it legitimately measures. */
 const BUSINESS_DAYS_OK = /(respond|response|answer|answered|reply|replies|claim|refund|process|investigat|enquir|inquir|dispatch notification)/i;
 
-/** The single window, as the site now states it. */
-const TURNAROUND = /1\s*(?:to|[–—-])\s*2\s*weeks|1[–—-]<span>2<\/span>/i;
+/** The single window, as the site now states it. The chip prints the dash as
+ *  `&ndash;`, the prose spells it "1 to 2", and the quick-info tile splits the
+ *  number across a <span>; all three are the same promise. */
+const TURNAROUND = /1\s*(?:to|&ndash;|[–—-])\s*2\s*weeks|1(?:&ndash;|[–—-])<span>2<\/span>/i;
 
 for (const file of pages) {
   const html = fs.readFileSync(file, 'utf8');
@@ -366,6 +368,17 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
     .flatMap((m) => [...m[0].matchAll(/<option value="([A-Z]{2})"/g)].map((o) => o[1]));
   if (countries.length !== 1 || countries[0] !== 'US') {
     problems.push(`checkout template — country list offers ${countries.length} countries, expected the United States only`);
+  }
+
+  /* Every reference to an api/ route carries the trailing slash. vercel.json
+   * sets trailingSlash, so /api/order 308s to /api/order/ — and a 308 on a
+   * POST re-sends the entire multipart body, which on this form can be an 8 MB
+   * artwork file. It works, it just uploads everything twice. */
+  for (const f of ['public/assets/cart.js', 'public/assets/fbj.js',
+                   'src/components/QuickQuote.astro', 'src/components/JerseyDesigner.astro']) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/["'](\/api\/[a-z-]+)(["'])/g)) {
+      problems.push(`${f} — posts to ${m[1]} with no trailing slash; it will 308 and re-send the body`);
+    }
   }
 
   // Whatever the client posts, the server re-prices from its own copy. That
