@@ -1525,3 +1525,27 @@
   .fbj-citylinks-go { transition: none !important; }
   .fbj-citylinks-link:hover { transform: none; }
 }
+
+/* ── Elementor's entrance animations, under prefers-reduced-motion ───────────
+ *
+ * Eight sections on a product page carry an Elementor `animation` setting —
+ * fadeInRight on the tab block, fadeInDown on two others — and Elementor's
+ * frontend adds animate.css's `animated fadeInRight` when the section scrolls
+ * into view. That runs regardless of what the reader has asked their operating
+ * system for: animate.css carries no reduced-motion guard, and neither does
+ * Elementor.
+ *
+ * dropEntranceAnimations() already removes `elementor-invisible`, so nothing
+ * depends on the animation finishing in order to be visible — which is what
+ * makes it safe to switch the motion off outright rather than shorten it. The
+ * `opacity` and `transform` resets are there because an animation cancelled
+ * part-way leaves its last computed frame behind.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .animated,
+  .elementor-invisible {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
