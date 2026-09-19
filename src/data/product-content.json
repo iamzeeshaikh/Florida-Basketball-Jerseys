@@ -334,8 +334,8 @@
         "title": "Programs Buying Two Pairs Per Player",
         "desc": "The whole point of a practice short is that there is a clean one tomorrow. <strong>These are priced so a squad of fifteen can have thirty pairs</strong> without touching the uniform budget.",
         "points": [
-          "No minimum order",
-          "Same price whether you order 15 or 60",
+          "Minimum order 10 pieces",
+          "No setup charge at 15 or at 60",
           "Reorder a single pair mid-season without a setup charge"
         ]
       },
@@ -583,7 +583,7 @@
         "points": [
           "Three games a day on one pair",
           "Washes and dries overnight between camp days",
-          "No minimum order, so a six-week roster is economic"
+          "Minimum order 10 pieces, so a six-week roster is economic"
         ]
       },
       {
@@ -1261,7 +1261,7 @@
         "desc": "Families will wear a shooting shirt; they will not wear a game jersey. <strong>It is the one piece of team kit that funds itself</strong> if a program orders a few extra.",
         "points": [
           "Adult sizes to 5XL",
-          "No minimum on a top-up order",
+          "Top-ups at the same per-unit price",
           "Same design as the squad wears"
         ]
       }
@@ -3035,9 +3035,9 @@
         "title": "Programs Buying Two Per Player",
         "desc": "The point of practice kit is that there is a clean one tomorrow. <strong>Priced so a squad of fifteen can hold thirty jerseys</strong> without touching the uniform budget.",
         "points": [
-          "No minimum order",
-          "Same unit price at 15 or 60",
-          "Single-jersey reorders mid-season"
+          "Minimum order 10 pieces",
+          "No setup charge at 15 or at 60",
+          "Reorders at any point mid-season"
         ]
       },
       {
@@ -3645,9 +3645,9 @@
       {
         "fit": "good",
         "title": "Adult and Corporate Leagues",
-        "desc": "A social league team that wants to look like a program rather than a group of people in similar shirts. <strong>No minimum order</strong>, so a team of eight is as economic as a squad of twenty.",
+        "desc": "A social league team that wants to look like a program rather than a group of people in similar shirts. <strong>Minimum order 10 pieces</strong>, so a team of ten is as economic as a squad of twenty.",
         "points": [
-          "No minimum",
+          "Minimum 10 pieces",
           "Wide adult size range to 5XL",
           "Sponsor placement across both pieces"
         ]
@@ -3874,9 +3874,9 @@
       {
         "fit": "good",
         "title": "College and Adult Leagues",
-        "desc": "Any women's team that has spent years in kit designed for someone else. <strong>No minimum order</strong>, so a club side of nine is as economic as a college roster.",
+        "desc": "Any women's team that has spent years in kit designed for someone else. <strong>Minimum order 10 pieces</strong>, so a club side of ten is as economic as a college roster.",
         "points": [
-          "No minimum",
+          "Minimum 10 pieces",
           "Full women's size range",
           "Sponsor placement adjusted for the pattern"
         ]
@@ -4495,7 +4495,7 @@
       "recommended": "sublimation",
       "notes": {
         "sublimation": {
-          "desc": "This product is the process, so the fabric is not really a choice. <strong>Dye sublimation only bonds to polyester</strong> — the dye sublimes to a gas under heat and pressure and enters the fiber itself, and there is nothing in a natural fiber for it to bond with. A 155 GSM 100% polyester is what the process requires and what it is optimised for.",
+          "desc": "This product is the process, so the fabric is not really a choice. <strong>Dye sublimation only bonds to polyester</strong> — the dye sublimes to a gas under heat and pressure and enters the fiber itself, and there is nothing in a natural fiber for it to bond with. A 155 GSM 100% polyester is what the process requires and what it is optimized for.",
           "pros": [
             "<strong>Required by the process</strong>, not chosen for cost",
             "<strong>Smooth face</strong> gives the highest print definition we can reach",
@@ -6025,7 +6025,7 @@
         "desc": "Families will wear a warm-up top; they will not wear a game jersey. <strong>It is the one piece of kit that can fund itself.</strong>",
         "points": [
           "Adult sizes to 5XL",
-          "No minimum on a top-up order",
+          "Top-ups at the same per-unit price",
           "Same design the squad wears"
         ]
       }
@@ -8810,7 +8810,7 @@
         "title": "Programs Ordering Spares to Sell",
         "desc": "Awareness jerseys sell to families and supporters in a way regular kit does not. <strong>Extra units in popular sizes frequently fund the whole order.</strong>",
         "points": [
-          "No minimum on extras",
+          "Extras at the same per-unit price",
           "Adult sizes to 5XL",
           "Same design as the squad wears"
         ]

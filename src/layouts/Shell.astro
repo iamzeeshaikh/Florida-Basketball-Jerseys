@@ -11,7 +11,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import WhatsAppButton from '../components/WhatsAppButton.astro'
 
-const { page, ogImage } = Astro.props;
+const { page, ogImage, lcpImage } = Astro.props;
 
 // Every page gets a real search snippet and a share card, not only the ones
 // WordPress happened to write one for. The category description is authored;
@@ -52,6 +52,13 @@ const hasQuickQuote = isProduct
 <link rel="stylesheet" href={`/assets/fbj-chrome.css?v=${ASSET_VERSION}`} />
 {/* The five product sections inlined 56,851 bytes of identical CSS on each of
     the 42 product pages. It is one cached file now. */}
+{/* The rebuilt buying area: gallery, price card with the quantity tiers, the
+    stepper and Quick Answers. */}
+{isProduct && <link rel="stylesheet" href={`/assets/fbj-product-hero.css?v=${ASSET_VERSION}`} />}
+{/* The gallery's first frame is the largest thing above the fold and therefore
+    the LCP candidate. It is the WebP the <source> offers, not the JPEG
+    fallback, so the preload and the fetch are the same file. */}
+{lcpImage && <link rel="preload" as="image" href={lcpImage} fetchpriority="high" />}
 {isProduct && <link rel="stylesheet" href={`/assets/product-sections.css?v=${ASSET_VERSION}`} />}
 {/* The jersey designer is on every product page now, not only its own. */}
 {isProduct && <link rel="stylesheet" href={`/assets/fbj-designer.css?v=${ASSET_VERSION}`} />}
@@ -75,6 +82,8 @@ const hasQuickQuote = isProduct
 <Fragment set:html={dropFontImports(rewrite(page.tail))} />
 <script src={`/assets/fbj.js?v=${ASSET_VERSION}`} data-v={ASSET_VERSION} defer></script>
 <script src={`/assets/cart.js?v=${ASSET_VERSION}`} data-v={ASSET_VERSION} defer></script>
+{/* after cart.js, which publishes window.fbjCart for the Add to Cart button */}
+{isProduct && <script src={`/assets/fbj-product-hero.js?v=${ASSET_VERSION}`} defer></script>}
 <WhatsAppButton text="Hi! I'm interested in custom basketball uniforms for my team." />
 </body>
 </html>

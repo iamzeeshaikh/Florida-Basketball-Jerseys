@@ -16,6 +16,37 @@
   var KEY = 'fbj_cart';
   var money = function (n) { return '$' + n.toFixed(2); };
 
+  /* ── Quantity tiers ─────────────────────────────────────────────────────
+   *
+   * The owner set the minimum at 10 pieces and a team discount above it:
+   * 5% from 12, 10% from 24, 15% from 48, 20% from 100. The product page
+   * prints this table, so the cart has to charge it — a discount shown on a
+   * page and dropped at the cart is worse than no discount at all.
+   *
+   * These are the same five rows and the same whole-cent rounding as
+   * src/lib/prices.js, which is what renders the table; scripts/check-build.mjs
+   * asserts the two agree at every boundary. The tier is decided per LINE, on
+   * that line's own quantity, exactly as the page's live total promises.
+   */
+  var MIN_QTY = 10;
+  var TIERS = [
+    { min: 10, max: 11, off: 0 },
+    { min: 12, max: 23, off: 0.05 },
+    { min: 24, max: 47, off: 0.10 },
+    { min: 48, max: 99, off: 0.15 },
+    { min: 100, max: null, off: 0.20 }
+  ];
+  function tierFor(qty) {
+    var q = Math.max(MIN_QTY, Math.floor(Number(qty) || MIN_QTY));
+    for (var i = 0; i < TIERS.length; i++) {
+      if (q >= TIERS[i].min && (TIERS[i].max === null || q <= TIERS[i].max)) return TIERS[i];
+    }
+    return TIERS[0];
+  }
+  function tierPrice(base, qty) {
+    return Math.round(base * 100 * (1 - tierFor(qty).off)) / 100;
+  }
+
   function read() {
     try {
       var v = JSON.parse(localStorage.getItem(KEY) || '[]');
@@ -28,7 +59,7 @@
   function add(id, qty) {
     var items = read();
     var hit = items.filter(function (i) { return i.id === id; })[0];
-    if (hit) hit.qty += qty; else items.push({ id: id, qty: qty });
+    if (hit) hit.qty += qty; else items.push({ id: id, qty: Math.max(MIN_QTY, qty) });
     write(items);
   }
 
@@ -48,7 +79,14 @@
   function lines() {
     return read().map(function (i) {
       var p = product(i.id);
-      return p ? { p: p, qty: i.qty, total: parseFloat(p.price || '0') * i.qty } : null;
+      if (!p) return null;
+      var base = parseFloat(p.price || '0');
+      var qty = Math.max(MIN_QTY, i.qty);
+      var each = tierPrice(base, qty);
+      return {
+        p: p, qty: qty, base: base, each: each, tier: tierFor(qty),
+        total: Math.round(each * 100 * qty) / 100
+      };
     }).filter(Boolean);
   }
   function total() {
@@ -70,7 +108,7 @@
       var id = idFromHref(a.getAttribute('href'));
       if (!id) return;
       e.preventDefault();
-      add(id, parseInt(a.getAttribute('data-quantity') || '1', 10) || 1);
+      add(id, Math.max(MIN_QTY, parseInt(a.getAttribute('data-quantity') || '0', 10) || MIN_QTY));
       if (a.classList.contains('ajax_add_to_cart') || a.classList.contains('add_to_cart_button')) {
         a.classList.add('added');
         if (!a.nextElementSibling || !a.nextElementSibling.classList.contains('added_to_cart')) {
@@ -95,7 +133,7 @@
     var id = idFromHref(location.search);
     if (!id) return;
     var q = /[?&]quantity=(\d+)/.exec(location.search);
-    add(id, q ? parseInt(q[1], 10) : 1);
+    add(id, Math.max(MIN_QTY, q ? parseInt(q[1], 10) : MIN_QTY));
     var url = new URL(location.href);
     url.searchParams.delete('add-to-cart');
     url.searchParams.delete('quantity');
@@ -150,7 +188,21 @@
     var name = row.querySelector('a.wc-block-components-product-name');
     if (name) { name.href = p.url; name.textContent = p.name; }
     setText(row, '.wc-block-cart-item__prices .wc-block-components-product-price__value',
-            money(parseFloat(p.price || '0')));
+            money(l.each));
+    // Say why the unit price is below the list price, where the change happens.
+    var prices = row.querySelector('.wc-block-cart-item__prices');
+    if (prices) {
+      var note = prices.querySelector('.fbj-cart-tier');
+      if (!note) {
+        note = document.createElement('div');
+        note.className = 'fbj-cart-tier';
+        note.style.cssText = 'font-size:12px;color:#1E9E62;font-weight:600;margin-top:2px';
+        prices.appendChild(note);
+      }
+      note.textContent = l.tier.off
+        ? Math.round(l.tier.off * 100) + '% team discount (was ' + money(l.base) + ')'
+        : 'Minimum ' + MIN_QTY + ' \u2014 save 5% from 12';
+    }
     var desc = row.querySelector('.wc-block-components-product-metadata__description');
     if (desc) desc.innerHTML = '<p>' + escapeHtml(p.excerpt) + '</p>\n';
     var input = row.querySelector('.wc-block-components-quantity-selector__input');
@@ -159,7 +211,7 @@
       input.setAttribute('aria-label', 'Quantity of ' + p.name + ' in your cart.');
     }
     var minus = row.querySelector('.wc-block-components-quantity-selector__button--minus');
-    if (minus) { minus.setAttribute('aria-label', 'Reduce quantity of ' + p.name); minus.disabled = l.qty <= 1; }
+    if (minus) { minus.setAttribute('aria-label', 'Reduce quantity of ' + p.name); minus.disabled = l.qty <= MIN_QTY; }
     var plus = row.querySelector('.wc-block-components-quantity-selector__button--plus');
     if (plus) plus.setAttribute('aria-label', 'Increase quantity of ' + p.name);
     var rm = row.querySelector('.wc-block-cart-item__remove-link');
@@ -171,11 +223,13 @@
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
+  // A line is either removed or holds at least the minimum: the store cannot
+  // produce a run of three, so a cart that shows one is a promise it will break.
   function setQty(id, qty) {
     var items = read();
     for (var i = 0; i < items.length; i++) {
       if (items[i].id === id) {
-        if (qty <= 0) items.splice(i, 1); else items[i].qty = qty;
+        if (qty <= 0) items.splice(i, 1); else items[i].qty = Math.max(MIN_QTY, qty);
         break;
       }
     }
@@ -301,7 +355,7 @@
     var img = item.querySelector('img');
     if (img) { img.src = p.imgSrc; img.srcset = p.imgSrcset; img.alt = p.imgAlt; }
     setText(item, 'h3.wc-block-components-product-name', p.name);
-    setText(item, '.wc-block-components-order-summary-item__individual-price', money(parseFloat(p.price || '0')));
+    setText(item, '.wc-block-components-order-summary-item__individual-price', money(l.each));
     var desc = item.querySelector('.wc-block-components-product-metadata__description');
     if (desc) desc.innerHTML = '<p>' + escapeHtml(p.excerpt) + '</p>\n';
     var sr = item.querySelector(':scope > .screen-reader-text');

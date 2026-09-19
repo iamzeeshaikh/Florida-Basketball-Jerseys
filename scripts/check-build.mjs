@@ -25,7 +25,7 @@ const pages = [];
 })(DIST);
 
 const problems = [];
-const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0 };
+const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0, noMinimum: 0, tierTables: 0 };
 
 /* ── The $4.00 placeholder ───────────────────────────────────────────────────
  *
@@ -38,7 +38,19 @@ const prices = JSON.parse(fs.readFileSync('src/data/prices.json', 'utf8'));
 const PLACEHOLDER = /(?:&#0?36;|\$)<?[^>]*>?\s*4\.00\b/;
 const priced = new Set(Object.values(prices.products).map((n) => n.toFixed(2)));
 
-const BRITISH = /\b(colour\w*|fibre\w*|programme\w*|centre\w*|customis\w*|organis\w*|specialis\w*|favourite\w*|behaviour\w*|centimetre\w*)\b/i;
+const BRITISH = /\b(colour\w*|fibre\w*|programme\w*|centre\w*|customis\w*|organis\w*|specialis\w*|favourite\w*|behaviour\w*|centimetre\w*|catalogue\w*|optimis(?:e|ed|es|ing|ation)|moulded?|labelled?)\b/i;
+
+// "no minimum" in any spelling, including the "no strict minimum" the FAQ page
+// used, which the first pass of the rewrite walked straight past.
+const NO_MINIMUM = /no\s+(?:strict\s+)?minimums?\b/i;
+
+// The tiers the price card, the stepper and the cart all use. Written out here
+// rather than imported so this file checks the SHIPPED numbers rather than
+// re-running the code that produced them.
+const TIERS = [
+  { min: 10, off: 0 }, { min: 12, off: 0.05 }, { min: 24, off: 0.10 },
+  { min: 48, off: 0.15 }, { min: 100, off: 0.20 },
+];
 
 for (const file of pages) {
   const html = fs.readFileSync(file, 'utf8');
@@ -107,6 +119,80 @@ for (const file of pages) {
   if (!html.includes('BreadcrumbList') && !FLOW.includes(route)) {
     problems.push(`${route} — no BreadcrumbList`);
   }
+
+  /* ── The 10-piece minimum, on every page that mentions a minimum ──────────
+   *
+   * The owner set the minimum at 10 on 2026-09-19. The site had said the
+   * opposite in ~610 places, including inside FAQPage markup, so search
+   * engines were repeating it. scripts/moq-10.py rewrote them; this is what
+   * stops one coming back with the next content edit.
+   */
+  // Tags are stripped first: the product trust bar wrote the claim as
+  // "<span>No</span> Minimum Order", which survived a full text-only pass on
+  // all 42 product pages because no pattern could see across the markup.
+  const flat = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  if (NO_MINIMUM.test(flat)) {
+    stat.noMinimum++;
+    if (problems.length < 12) {
+      const at = flat.search(NO_MINIMUM);
+      problems.push(`${route} — still claims "${flat.slice(Math.max(0, at - 30), at + 50).trim()}"`);
+    }
+  }
+  // The user asked for this word never to appear on the site.
+  if (/configurator/i.test(html)) problems.push(`${route} — says "configurator"`);
+
+  /* ── The rebuilt product hero ─────────────────────────────────────────────
+   *
+   * A transform that silently does nothing looks exactly like a transform that
+   * had nothing to do, which is the failure this whole file exists for. Assert
+   * the new hero is present, the old Elementor one is gone, the stepper cannot
+   * go below the minimum, and the tier table prints the figures prices.json
+   * produces — the numbers a visitor is shown have to be the ones the cart
+   * will charge.
+   */
+  if (isProductPage) {
+    const slug = route.slice('/product/'.length, -1);
+    const expected = prices.products[slug];
+    if (!html.includes('class="fbj-ph"')) problems.push(`${route} — the rebuilt hero is missing`);
+    if (html.includes('elementor-element-32b70f8d')) problems.push(`${route} — the old Elementor hero is still here`);
+    if (!/class="fbj-qty__input"[^>]*min="10"/.test(html)) problems.push(`${route} — the quantity stepper does not floor at 10`);
+    if (!/value="10"/.test(html)) problems.push(`${route} — the quantity stepper does not start at 10`);
+    if (!html.includes('id="fbj-qa-title"')) problems.push(`${route} — no Quick Answers block`);
+    if (!html.includes('data-fbj-gallery')) problems.push(`${route} — no gallery`);
+
+    const rows = [...html.matchAll(/<li[^>]*><span>([^<]+)<\/span><strong>\$([\d.]+)<\/strong>/g)]
+      .map((m) => [m[1], m[2]]);
+    if (expected != null) {
+      const want = TIERS.map((t) => (Math.round(expected * 100 * (1 - t.off)) / 100).toFixed(2));
+      const got = rows.map((r) => r[1]);
+      if (got.length !== 5 || want.some((w, i) => w !== got[i])) {
+        problems.push(`${route} — tier table shows ${got.join('/') || 'nothing'}, expected ${want.join('/')}`);
+      } else stat.tierTables++;
+    }
+  }
+}
+
+/* ── One tier table, three runtimes ──────────────────────────────────────────
+ *
+ * src/lib/prices.js renders it, public/assets/fbj-product-hero.js recomputes it
+ * as the stepper moves, and public/assets/cart.js charges it. Three copies is
+ * two too many, but two of them run in the browser and cannot import the first.
+ * So the copies are compared here instead: same five boundaries, same five
+ * discounts, in the same order. A page that promises 20% and a cart that
+ * charges full price is the exact defect this guards.
+ */
+for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product page'],
+                             ['public/assets/cart.js', 'the cart']]) {
+  const src = fs.readFileSync(file, 'utf8');
+  const got = [...src.matchAll(/\{ min: (\d+), max: (?:\d+|null), off: ([\d.]+) \}/g)]
+    .map((m) => ({ min: Number(m[1]), off: Number(m[2]) }));
+  if (got.length !== TIERS.length || TIERS.some((t, i) => got[i]?.min !== t.min || got[i]?.off !== t.off)) {
+    problems.push(`${file} — ${label}'s tier table does not match the one the price card prints`);
+  }
+  if (!/MIN(?:IMUM)?_QTY\s*=\s*10|var MIN = 10/.test(src)) {
+    problems.push(`${file} — ${label} does not floor the quantity at 10`);
+  }
 }
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -120,6 +206,8 @@ console.log(`  inline font @import  : ${stat.inlineFontImport}`);
 console.log(`  British spellings    : ${stat.british}`);
 console.log(`  $4.00 placeholders   : ${stat.placeholderPrice}`);
 console.log(`  products priced 3 ways: ${stat.pricedPages}`);
+console.log(`  tier tables correct  : ${stat.tierTables}`);
+console.log(`  "no minimum" claims  : ${stat.noMinimum}`);
 
 /* ── Inbound links to the pages Google would not index ───────────────────────
  *

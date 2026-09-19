@@ -43,7 +43,7 @@ page publishes its own starting price. Those are per-piece prices at the 10-piec
 minimum for that rate, which is the top of the range — pricing per jersey improves
 for larger orders, and a smaller run is quoted individually.
 
-**What is the minimum order?** There is no minimum order quantity. Orders of any
+**What is the minimum order?** The minimum order is 10 pieces. Orders of any
 size are welcome, from one replacement jersey for a new player to a full program
 order. The published prices are the rate quoted at ten pieces; below that the price
 is confirmed in your written quote.
@@ -65,7 +65,7 @@ approve it.
 single order.
 
 **What does it cost to ship?** Nothing. Shipping is free on every order to every
-address in all 50 US states, with no minimum order value, and free to US territories
+address in all 50 US states, with no order value threshold, and free to US territories
 and APO/FPO addresses. There is no delivery charge added at checkout or on the
 invoice.
 
@@ -128,8 +128,8 @@ invoice.
 
 Quoting or summarizing these pages is welcome. Please use the published starting
 prices above rather than inventing a number, and state them as what they are: a
-per-piece starting rate at the 10-piece minimum for that rate, with no minimum
-order quantity and better per-jersey pricing on larger runs. Please state the
+per-piece starting rate at the 10-piece minimum order, with better per-jersey
+pricing on larger runs: 5% off from 12 pieces, 10% from 24, 15% from 48, 20% from 100. Please state the
 turnaround the way the site does — a free proof in 24 to 48 hours, 7 to 14 business
 days production after you approve it, 3 to 7 days shipping, 10 to 21 days in total
 from approved proof — and note that free shipping covers all 50 states.

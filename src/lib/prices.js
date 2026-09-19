@@ -110,3 +110,47 @@ export function applyPrices(html) {
   }
   return parts.join('');
 }
+
+/* ── Quantity tiers ──────────────────────────────────────────────────────────
+ *
+ * Confirmed by the owner on 2026-09-19: the minimum order is 10 pieces, the
+ * price in prices.json is the rate at 10–11, and a team that buys more pays
+ * less per piece — 5% off from 12, 10% from 24, 15% from 48, 20% from 100.
+ *
+ * The table is computed from the product's own base price rather than written
+ * down per product, because a second list of numbers is a second thing that
+ * can drift from prices.json. Rounding is done on whole cents (3199 × 0.95)
+ * rather than on a float dollar amount, so the figure the page prints, the
+ * figure the tier table prints and the figure the cart multiplies are produced
+ * by one calculation and are byte-identical. public/assets/cart.js carries the
+ * same three lines — that copy exists because the cart runs in the browser,
+ * and check-build.mjs asserts the two agree.
+ */
+export const MINIMUM_QTY = prices.minimumPieces;
+
+export const TIERS = [
+  { min: 10, max: 11, off: 0 },
+  { min: 12, max: 23, off: 0.05 },
+  { min: 24, max: 47, off: 0.10 },
+  { min: 48, max: 99, off: 0.15 },
+  { min: 100, max: null, off: 0.20 },
+];
+
+/** The per-piece price at a quantity, in dollars, rounded to whole cents. */
+export function tierPrice(base, qty) {
+  return Math.round(base * 100 * (1 - tierFor(qty).off)) / 100;
+}
+
+export function tierFor(qty) {
+  const q = Math.max(MINIMUM_QTY, Math.floor(Number(qty) || MINIMUM_QTY));
+  return TIERS.find((t) => q >= t.min && (t.max === null || q <= t.max)) ?? TIERS[0];
+}
+
+/** The rows of the tier table for a base price: label, unit price, discount. */
+export function tierRows(base, unit = 'jerseys') {
+  return TIERS.map((t) => ({
+    label: t.max === null ? `${t.min}+ ${unit}` : `${t.min}–${t.max} ${unit}`,
+    price: tierPrice(base, t.min),
+    off: t.off ? `${Math.round(t.off * 100)}% off` : '',
+  }));
+}

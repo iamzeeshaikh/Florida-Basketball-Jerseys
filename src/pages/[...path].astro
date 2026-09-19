@@ -5,6 +5,7 @@ import { rewrite, dropFontImports, dropEntranceAnimations, firstImage, markPrice
 import { applyPrices } from '../lib/prices.js';
 import { productCitiesSection, homeCitiesSection, homeGuidesSection } from '../lib/city-links.js';
 import { applyProductContent, polishPage, splitForDesigner } from '../lib/product-sections.js';
+import { productHero, quickAnswers, heroImage, QQ_SLOT } from '../lib/product-hero.js';
 import { addDescriptionTab } from '../lib/product-description.js';
 import { addCategoryContent, hasCategoryContent, categoryFaqs, categorySlug }
   from '../lib/category-content.js';
@@ -54,7 +55,9 @@ const body = productSlug
     // Offer in the head makes — so the page states the figure its structured
     // data claims. See site.js and src/lib/prices.js.
     ? showStartingPrice(
-        addDescriptionTab(applyProductContent(page.content, productSlug), productSlug),
+        productHero(
+          addDescriptionTab(applyProductContent(page.content, productSlug), productSlug),
+          productSlug),
         productSlug) + productCitiesSection(productSlug, pageTitleFrom(page.content))
     : page.route === '/'
       ? polishPage(page.content) + homeCitiesSection() + homeGuidesSection()
@@ -88,6 +91,13 @@ const pageTitle = pageTitleFrom(html);
 // there — a missing section beats a torn one.
 const [beforeDesigner, afterDesigner] = productSlug ? splitForDesigner(dropFontImports(rewrite(html))) : [null, null];
 
+// The quote strip used to open the page, above the heading and above the
+// price. It is moved, not dropped: productHero leaves a token below the hero
+// and the Quick Answers, and the same component renders there.
+const [beforeQuote, afterQuote] = (beforeDesigner ?? '').includes(QQ_SLOT)
+  ? beforeDesigner.split(QQ_SLOT)
+  : [beforeDesigner, ''];
+
 // Open the designer on the garment the page is about. "Shorts" and "uniform"
 // are the only two the catalogue distinguishes; everything else is a jersey.
 const designerGarment = /shorts/i.test(productSlug ?? '') ? 'Shorts'
@@ -98,19 +108,25 @@ const faqs = extractFaqs(html);
 // A category page's FAQs come from the source data rather than being scraped
 // back out of the HTML: extractFaqs is scoped to the product FAQ tab, which a
 // category page does not have.
+// The Quick Answers block above the description answers six questions the FAQ
+// tab does not, so it joins the same FAQPage node rather than opening a second
+// one — a page may carry only one.
 const jsonLd = schemaTags([
   faqSchema(hasCatContent ? categoryFaqs(catSlug)
     : hasPageFaqs(page.route) ? pageFaqs(page.route)
+    : productSlug ? quickAnswers(productSlug, pageTitle).concat(faqs)
     : faqs),
   breadcrumbSchema(page.route, pageTitleFrom(html)),
 ]);
 ---
-<Shell page={page} ogImage={firstImage(html)}>
-  {showQuickQuote && <QuickQuote productName={pageTitle} pageTitle={page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? pageTitle} />}
+<Shell page={page} ogImage={firstImage(html)} lcpImage={productSlug ? heroImage(html) : null}>
+  {showQuickQuote && !productSlug && <QuickQuote productName={pageTitle} pageTitle={page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? pageTitle} />}
   {productSlug && afterDesigner ? (
     <>
-      <Fragment set:html={beforeDesigner} />
-      <section class="fbj-dz fbj-dz--embedded">
+      <Fragment set:html={beforeQuote} />
+      <QuickQuote productName={pageTitle} pageTitle={page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? pageTitle} />
+      <Fragment set:html={afterQuote} />
+      <section class="fbj-dz fbj-dz--embedded" id="fbj-designer">
         <div class="fbj-dz-inner">
           <JerseyDesigner
             embedded
@@ -122,8 +138,14 @@ const jsonLd = schemaTags([
       </section>
       <Fragment set:html={afterDesigner} />
     </>
+  ) : productSlug ? (
+    <>
+      <Fragment set:html={beforeQuote} />
+      <QuickQuote productName={pageTitle} pageTitle={page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? pageTitle} />
+      <Fragment set:html={afterQuote} />
+    </>
   ) : (
-    <Fragment set:html={productSlug ? beforeDesigner : dropFontImports(rewrite(html))} />
+    <Fragment set:html={dropFontImports(rewrite(html))} />
   )}
   {jsonLd && <Fragment set:html={jsonLd} />}
 </Shell>
