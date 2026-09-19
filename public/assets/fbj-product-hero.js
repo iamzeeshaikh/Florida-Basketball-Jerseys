@@ -201,3 +201,147 @@
 
   paint();
 })();
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   The tab set — src/lib/product-tabs.js
+
+   WooCommerce's own tabs were anchors to page fragments with no ARIA and no
+   keyboard handling. This is the pattern the WAI practices describe: one tab
+   stop for the whole strip, arrow keys to move between tabs, Home and End to
+   reach the ends, and `aria-selected` kept in step with what is showing.
+
+   Switching also scrolls the top of the strip back into view. The three panels
+   are very different heights, so without it the page appears to jump when a
+   short panel replaces a long one — the scroll position stays where it was
+   while the content under it changes size. `prefers-reduced-motion` turns the
+   smooth scroll into an instant one rather than removing it: landing in the
+   middle of a panel is a worse outcome than moving without animation.
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var root = document.querySelector('[data-fbj-tabs]');
+  if (!root) return;
+
+  var tabs = [].slice.call(root.querySelectorAll('[role="tab"]'));
+  if (!tabs.length) return;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function panelFor(tab) { return document.getElementById(tab.getAttribute('aria-controls')); }
+
+  function select(tab, moveFocus, scroll) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      var panel = panelFor(t);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.setAttribute('tabindex', on ? '0' : '-1');
+      t.classList.toggle('is-active', on);
+      if (!panel) return;
+      panel.hidden = !on;
+      panel.classList.toggle('is-active', on);
+    });
+    if (moveFocus) tab.focus();
+    if (scroll) {
+      var top = root.getBoundingClientRect().top + window.pageYOffset - 90;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }
+
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { select(tab, false, true); });
+    tab.addEventListener('keydown', function (e) {
+      var go = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go = tabs[(i + 1) % tabs.length];
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go = tabs[(i - 1 + tabs.length) % tabs.length];
+      else if (e.key === 'Home') go = tabs[0];
+      else if (e.key === 'End') go = tabs[tabs.length - 1];
+      if (!go) return;
+      e.preventDefault();
+      select(go, true, false);
+    });
+  });
+
+  /* A link elsewhere on the page may point at a panel that is not showing.
+     Open its tab rather than leaving the reader at a hidden element. */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#tab-"]');
+    if (!a) return;
+    var id = a.getAttribute('href').slice(1);
+    var tab = tabs.filter(function (t) { return t.getAttribute('aria-controls') === id; })[0];
+    if (!tab) return;
+    e.preventDefault();
+    select(tab, false, true);
+  });
+})();
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   The size chart dialog — src/lib/product-hero.js
+
+   The chart is not copied into the dialog, it is MOVED. Its tabs are switched
+   by an inline handler that finds its panels with getElementById, so a second
+   copy in the document would give two elements the same id and the dialog's
+   tabs would quietly drive the tables behind it. A comment node marks where
+   the section lives so it can be put back exactly where it was.
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var trigger = document.querySelector('[data-fbj-sizechart]');
+  var modal = document.querySelector('[data-fbj-sizechart-modal]');
+  if (!trigger || !modal) return;
+
+  var section = document.querySelector('.fbj-psg-wrap');
+  if (!section) { trigger.hidden = true; return; }
+
+  var body = modal.querySelector('[data-fbj-sc-body]');
+  var dialog = modal.querySelector('.fbj-sc__dialog');
+  var home = document.createComment('the size guide lives here when the dialog is closed');
+  var returnTo = null;
+
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), '
+    + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function focusables() {
+    return [].slice.call(dialog.querySelectorAll(FOCUSABLE))
+      .filter(function (el) { return el.offsetParent !== null || el === dialog; });
+  }
+
+  function onKey(e) {
+    if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    var list = focusables();
+    if (!list.length) { e.preventDefault(); dialog.focus(); return; }
+    var first = list[0];
+    var last = list[list.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  }
+
+  function open() {
+    returnTo = document.activeElement;
+    section.parentNode.insertBefore(home, section);
+    body.appendChild(section);
+    modal.hidden = false;
+    // The page behind a dialog must not scroll under it.
+    document.body.style.overflow = 'hidden';
+    dialog.focus();
+    document.addEventListener('keydown', onKey, true);
+  }
+
+  function close() {
+    modal.hidden = true;
+    if (home.parentNode) {
+      home.parentNode.insertBefore(section, home);
+      home.parentNode.removeChild(home);
+    }
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', onKey, true);
+    if (returnTo && returnTo.focus) returnTo.focus();
+  }
+
+  trigger.addEventListener('click', open);
+  [].slice.call(modal.querySelectorAll('[data-fbj-sc-close]')).forEach(function (el) {
+    el.addEventListener('click', close);
+  });
+})();

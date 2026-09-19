@@ -1,67 +1,168 @@
 ---
-// A jersey designer that produces a SPEC, not a mockup.
+// A home for the design tool.
 //
-// The preview exists to make choices concrete — you can see a contrast panel
-// against a base color and decide you do not like it. What it deliberately
-// does not do is promise the color you see. Screens build color from light and
-// fabric builds it from dye, and the two disagree most on exactly the colors
-// teams choose; the page says so plainly next to the preview rather than
-// leaving somebody to discover it on delivery.
+// The tool is also on every product page, which is where most people meet it —
+// but a visitor who has not chosen a garment yet needs somewhere to start, and
+// a page nothing can link to cannot rank for "design your own basketball
+// jersey", which is how coaches search. Both copies are rendered from
+// src/lib/design-tool.js, so there is one tool rather than two.
 //
-// Submitting sends the spec to the same /api/quote endpoint every other form
-// on the site uses, so it lands with the same people in the same format.
+// The tool that used to live here drew an SVG jersey and recolored it. The
+// owner asked for it to go: it showed a garment this site does not sell, and
+// it implied a color match that cloth cannot be held to. What replaces it is
+// built from the site's own product photographs and says plainly that the
+// color comes from a Pantone value or a sample.
 import Shell from '../layouts/Shell.astro';
 import { makePage } from '../lib/newpage.js';
+import { designTool } from '../lib/design-tool.js';
+import { enhanceImages } from '../lib/images.js';
 import { breadcrumbSchema, faqSchema, schemaTags } from '../lib/schema.js';
-import JerseyDesigner from '../components/JerseyDesigner.astro';
+import { PROD_ORIGIN } from '../lib/site.js';
 
 const route = '/design-your-jersey/';
+const title = 'Design Your Own Basketball Jersey | Free Online Jersey Designer';
 const page = makePage({
   route,
-  title: 'Design Your Own Basketball Jersey | Free Online Jersey Designer',
+  title,
   description:
-    'Build your team jersey — colors, panel style, neckline, team name and numbers — see it as you go, then send the spec for a free quote. Minimum order 10 pieces.',
-  styles: ['/assets/fbj-designer.css'],
+    'Design your own basketball jersey: pick the garment from real photos, set your team colors, '
+    + 'choose how it is decorated, then send it for a free proof and a written quote. Minimum 10 pieces.',
+  ogType: 'website',
 });
 
-
-const faqs = [
-  { q: 'Is the color I see here the color I will get?', a: 'Not exactly, and we would rather say so here than on delivery. A screen makes color by adding light and fabric makes it by absorbing it, and the two ranges do not fully overlap — purple and orange sit furthest apart. Use the preview to decide layout and contrast, then send us a Pantone value or a physical sample for the actual color, and we match to that.' },
-  { q: 'Do I have to finish the design to get a quote?', a: 'No. Send whatever you have — even just the garment and a rough color direction. Our design team finishes it from there at no charge, and you approve a digital proof before anything is printed.' },
-  { q: 'Can I upload our existing logo?', a: 'Yes, on the quote form. A vector file is best because it scales to a full chest without softening. If you only have an image we redraw it as vector at no charge rather than printing a soft one.' },
-  { q: 'Does a more complicated design cost more?', a: 'No. The whole design is printed in one pass rather than one screen per color, so colors, gradients and panel styles do not change the price. What sets the price is the garment.' },
+const FAQS = [
+  {
+    q: 'Does the tool show me a price?',
+    a: 'Yes — the starting price of the garment you pick, multiplied by your quantity, with the team '
+      + 'discount applied: 5% from 12 pieces, 10% from 24, 15% from 48 and 20% from 100. It is the same '
+      + 'figure the product page prints and the same one the cart charges. Decoration, fabric and extras '
+      + 'are confirmed in your written quote, which comes back within 24 hours.',
+  },
+  {
+    q: 'Is the photo the jersey I will receive?',
+    a: 'The photo is a real jersey we make in the style you picked, not a recolor of your design. Your '
+      + 'free proof is drawn in your colors and lettering, and that proof is what you approve before '
+      + 'anything is produced.',
+  },
+  {
+    q: 'Are the colors here the colors I will get?',
+    a: 'Not exactly, and it is better said here than on delivery. A screen makes color by adding light '
+      + 'and fabric makes it by absorbing it, and the two ranges do not fully overlap — purple and orange '
+      + 'sit furthest apart. Use the swatches to decide contrast and direction, then send a Pantone value '
+      + 'or a garment you already own and we match to that, and keep it on file for reorders.',
+  },
+  {
+    q: 'Do I have to finish the whole thing?',
+    a: 'No. Set whatever you have decided and send it. A garment and two colors is a workable brief; '
+      + 'the blanks become questions we ask rather than reasons to wait. Design and proofing are free '
+      + 'and commit you to nothing.',
+  },
+  {
+    q: 'Can I add every player’s name, number and size?',
+    a: 'Yes. The roster box takes one player per line — name, number, size — and that becomes the sheet '
+      + 'we produce from. If the roster is not final, leave it: the design can be settled and proofed '
+      + 'before you know who is playing.',
+  },
+  {
+    q: 'What happens after I send it?',
+    a: 'You land on our thank-you page and we come back within 24 hours with pricing and a digital proof. '
+      + 'Revisions are free and unlimited. Production takes 1 to 2 weeks and starts when you approve the '
+      + 'proof, not when you send this form.',
+  },
 ];
 
-const jsonLd = schemaTags([faqSchema(faqs), breadcrumbSchema(route, 'Design Your Jersey')]);
+const appSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Design Your Basketball Jerseys',
+  url: `${PROD_ORIGIN}${route}`,
+  applicationCategory: 'DesignApplication',
+  operatingSystem: 'Any modern browser',
+  browserRequirements: 'Requires JavaScript',
+  description:
+    'Design custom basketball jerseys — garment, team colors, decoration method, names and numbers — '
+    + 'see the real product photo and a starting estimate, and send the specification for a free proof.',
+  isAccessibleForFree: true,
+  provider: { '@type': 'Organization', name: 'Florida Basketball Jerseys', url: `${PROD_ORIGIN}/` },
+};
+
+const jsonLd = schemaTags([
+  appSchema,
+  faqSchema(FAQS),
+  breadcrumbSchema(route, 'Design Your Jerseys'),
+]);
 ---
 <Shell page={page}>
-  <div class="fbj-dz">
-
-    <header class="fbj-dz-head">
-      <div class="fbj-dz-inner">
-        <div class="fbj-dz-kicker">Free jersey designer</div>
-        <h1 class="fbj-dz-h1">Design Your <span>Team Jersey</span></h1>
-        <p class="fbj-dz-lede">
-          Pick the garment, the colors, the panel style and the lettering, and watch it come together.
-          When it looks right, send the spec — our design team finishes it and you approve a proof
-          before anything is printed. <strong>Design and proofing are free.</strong>
+  <div class="fbj-dzp">
+    <section class="fbj-dzp__hero">
+      <div class="fbj-dzp__in">
+        <p class="fbj-dzp__eyebrow">Free jersey designer &middot; no account, no obligation</p>
+        <h1 class="fbj-dzp__h1">Design Your Own <span>Basketball Jersey</span></h1>
+        <p class="fbj-dzp__lede">
+          Pick the garment from our own product photographs, set your team colors, say how the design
+          should get onto the fabric and add your roster. The card on the right fills in as you go and
+          shows a starting estimate &mdash; <strong>minimum 10 pieces</strong>, free design and a free
+          proof before anything is made.
         </p>
+        <ol class="fbj-dzp__steps">
+          <li><span>1</span> Design it here &mdash; about five minutes</li>
+          <li><span>2</span> We send pricing and a digital proof within 24 hours</li>
+          <li><span>3</span> Revise it as many times as you like, free</li>
+          <li><span>4</span> Approve the proof and we produce it in 1 to 2 weeks</li>
+        </ol>
       </div>
-    </header>
+    </section>
 
-    <div class="fbj-dz-inner">
-      <JerseyDesigner />
+    <Fragment set:html={enhanceImages(designTool({ headingLevel: 'h2', refererTitle: title }))} />
 
-      <section style="padding: 30px 0 56px;">
-        <h2 style="font-family:'Barlow Condensed',sans-serif;font-weight:800;text-transform:uppercase;font-size:30px;margin:0 0 18px;">Questions</h2>
-        {faqs.map((f) => (
-          <div style="border-top:1px solid #E2E8F0;padding:18px 0;">
-            <h3 style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:20px;margin:0 0 8px;">{f.q}</h3>
-            <p style="margin:0;font-size:15.5px;line-height:1.68;color:#46586B;max-width:76ch;">{f.a}</p>
-          </div>
-        ))}
-      </section>
-    </div>
+    <section class="fbj-dzp__notes">
+      <div class="fbj-dzp__in">
+        <h2 class="fbj-dzp__h2">Three things worth knowing <span>before you start</span></h2>
+        <div class="fbj-dzp__grid">
+          <article>
+            <h3>You do not have to finish it</h3>
+            <p>
+              Send whatever you have decided. A garment and two colors is a brief we can work from, and
+              the blanks become questions we ask rather than reasons to wait. Most Florida teams arrive
+              with a name, a color scheme and a date.
+            </p>
+          </article>
+          <article>
+            <h3>The decoration choice moves the price more than the design does</h3>
+            <p>
+              Screen printing charges per color; sublimation does not charge for color count at all.
+              Past three or four colors the more capable process is usually the cheaper one, which is
+              worth knowing before you simplify a design you actually wanted.
+              <a href="/blog/sublimation-vs-screen-printing-basketball-jerseys/">How the decoration
+              methods differ</a> sets out the trade properly.
+            </p>
+          </article>
+          <article>
+            <h3>Sizes come later, and from a tape</h3>
+            <p>
+              The roster box takes sizes, but do not hold the design up waiting for them. When you do
+              collect them, collect chest measurements rather than size letters &mdash; it is the single
+              change that removes most exchanges, and every product page carries the chart that maps a
+              measurement onto a size.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="fbj-dzp__faq">
+      <div class="fbj-dzp__in">
+        <h2 class="fbj-dzp__h2">Questions about <span>the designer</span></h2>
+        <div class="fbj-dzp__faqlist">
+          {FAQS.map((f) => (
+            <details class="fbj-dzp__faqitem">
+              <summary><h3>{f.q}</h3></summary>
+              <div><p set:html={f.a} /></div>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
   </div>
   <Fragment set:html={jsonLd} />
 </Shell>

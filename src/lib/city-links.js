@@ -69,10 +69,28 @@ export function citiesForProduct(productSlug) {
   return picked.slice(0, CITY_COUNT_PER_PRODUCT).map((s) => BY_SLUG.get(s)).filter(Boolean);
 }
 
+/* The arrow is decorative: the card is already a link and the text already
+ * says where it goes, so announcing "right arrow" adds nothing. */
+const GO = '<span class="fbj-citylinks-go" aria-hidden="true">'
+  + '<svg viewBox="0 0 16 16" fill="none"><path d="M3 8h9M8.5 4l4 4-4 4" stroke="currentColor" '
+  + 'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+
+/*
+ * One card per city.
+ *
+ * The anchor text used to be the city name alone — "Miami", two words with the
+ * county — which describes the place and not the page. The portfolio linking
+ * standard asks for three to eight words that describe the destination, so the
+ * first line now names what is on the other end and the county stays as a
+ * quiet second line. The longest city in locations.json, Port St. Lucie,
+ * lands on exactly eight; nothing here goes over.
+ */
 function cityGrid(list) {
   return list.map((l) => `<a class="fbj-citylinks-link" href="/${l.slug}/">`
-    + `<span class="fbj-citylinks-city">${esc(l.city)}</span>`
-    + `<span class="fbj-citylinks-county">${esc(l.county)}</span></a>`).join('\n        ');
+    + '<span class="fbj-citylinks-text">'
+    + `<span class="fbj-citylinks-city">${esc(l.city)} basketball jerseys</span>`
+    + `<span class="fbj-citylinks-county">${esc(l.county)}</span></span>`
+    + `${GO}</a>`).join('\n        ');
 }
 
 /**

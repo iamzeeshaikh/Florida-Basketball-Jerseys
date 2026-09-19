@@ -28,6 +28,9 @@ const head = merchantOffer(noindexDuplicateArchive(
     page.route),
   page.route));
 const isProduct = page.route.startsWith('/product/') && page.route !== '/product/' && !page.route.includes('/page/');
+// The design tool renders in two places from one source; both need its CSS and
+// its script. See src/lib/design-tool.js.
+const isDesignTool = isProduct || page.route === '/design-your-jersey/';
 // The quick-quote strip opens product and category pages.
 const hasQuickQuote = isProduct
   || (page.route.startsWith('/product-category/') && !page.route.includes('/page/'));
@@ -60,9 +63,11 @@ const hasQuickQuote = isProduct
     fallback, so the preload and the fetch are the same file. */}
 {lcpImage && <link rel="preload" as="image" href={lcpImage} fetchpriority="high" />}
 {isProduct && <link rel="stylesheet" href={`/assets/product-sections.css?v=${ASSET_VERSION}`} />}
-{/* The jersey designer is on every product page now, not only its own. */}
-{isProduct && <link rel="stylesheet" href={`/assets/fbj-designer.css?v=${ASSET_VERSION}`} />}
+{/* "Design Your Jerseys" — on every product page, and on its own page. */}
+{isDesignTool && <link rel="stylesheet" href={`/assets/fbj-design.css?v=${ASSET_VERSION}`} />}
 {isProduct && <link rel="stylesheet" href={`/assets/fbj-product-description.css?v=${ASSET_VERSION}`} />}
+{/* Below the hero: the tab set, the size-chart dialog and related products. */}
+{isProduct && <link rel="stylesheet" href={`/assets/fbj-product-page.css?v=${ASSET_VERSION}`} />}
 {hasQuickQuote && <link rel="stylesheet" href={`/assets/fbj-quickquote.css?v=${ASSET_VERSION}`} />}
 {page.route.startsWith('/product-category/') && !page.route.includes('/page/') &&
   <link rel="stylesheet" href={`/assets/fbj-category.css?v=${ASSET_VERSION}`} />}
@@ -89,6 +94,7 @@ const hasQuickQuote = isProduct
 <script src={`/assets/cart.js?v=${ASSET_VERSION}`} data-v={ASSET_VERSION} defer></script>
 {/* after cart.js, which publishes window.fbjCart for the Add to Cart button */}
 {isProduct && <script src={`/assets/fbj-product-hero.js?v=${ASSET_VERSION}`} defer></script>}
+{isDesignTool && <script src={`/assets/fbj-design.js?v=${ASSET_VERSION}`} defer></script>}
 <WhatsAppButton text="Hi! I'm interested in custom basketball uniforms for my team." />
 </body>
 </html>

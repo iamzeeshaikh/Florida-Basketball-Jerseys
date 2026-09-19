@@ -968,12 +968,20 @@
  * padding recovers 173px, which is enough at the narrow end of the band with
  * room to spare.
  */
-@media (min-width: 1021px) and (max-width: 1200px) {
+/* The band widened from 1200px to 1380px on 2026-09-19, when the navigation
+ * gained a sixth item (Locations). Six items plus the phone number plus the
+ * quote button pushed `.fbj-hdr-actions` past the right edge of every viewport
+ * between 1201px and about 1380px — 101px over at 1201, 18px at 1320 — which
+ * is a horizontally scrolling page on a very ordinary laptop. The recovery is
+ * the same as before: the phone number is also in the top bar and the footer,
+ * so it is the one thing in this row that can go. */
+@media (min-width: 1021px) and (max-width: 1380px) {
   .fbj-hdr-main-inner { gap: 20px; min-width: 0; }
   .fbj-hdr-phone { display: none; }
   .fbj-nav { gap: 2px; }
   .fbj-nav-item > a,
   .fbj-nav-link { padding-left: 8px; padding-right: 8px; font-size: 13px; }
+  .fbj-nav-toggle { width: 26px; }
 }
 
 @media (max-width: 1020px) {
@@ -1202,11 +1210,9 @@
   color: #5A6B7D;
 }
 
-/* ── Footer "Cities We Serve": twenty names, not eight ─────────────────────
-   The column keeps its single-column shape — splitting it in two made the city
-   names wrap to three lines each in the narrow footer cell — and simply runs
-   longer than its neighbours, which is what a directory column looks like. */
-.fbj-ftr-col-links--cities { row-gap: 2px; }
+/* The footer's "Cities We Serve" column was removed on 2026-09-19 at the
+   owner's request; its rule went with it. The twenty city pages are now linked
+   site-wide from the header's Locations menu instead — see src/lib/nav.js. */
 
 /* ── City and guide link blocks (src/lib/city-links.js) ─────────────────────*/
 .fbj-citylinks { padding: 56px 20px; background: #F7F9FC; }
@@ -1230,35 +1236,78 @@
   line-height: 1.6;
   color: #45566B;
 }
+/* ── The city cards ─────────────────────────────────────────────────────────
+ *
+ * Five plain boxes with a name in each, on a page whose every other section is
+ * a card with a hover state. The grid is explicit at three widths rather than
+ * left to auto-fill: auto-fill decides the column count from a minimum track
+ * width, which on a 360px phone produced one very wide card and on a 1280px
+ * desktop produced six cramped ones. */
 .fbj-citylinks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: 1fr;
   gap: 10px;
 }
+@media (min-width: 560px) { .fbj-citylinks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .fbj-citylinks-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .fbj-citylinks-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
 .fbj-citylinks-link {
-  display: block;
-  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 13px 14px;
   border: 1px solid #E4EAF2;
-  border-radius: 8px;
+  border-left: 3px solid #E4EAF2;
+  border-radius: 10px;
   background: #fff;
   text-decoration: none;
-  transition: border-color .15s ease, transform .15s ease;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
 }
-.fbj-citylinks-link:hover { border-color: #F4700A; transform: translateY(-1px); }
+.fbj-citylinks-link:hover {
+  border-color: #F4700A;
+  border-left-color: #F4700A;
+  box-shadow: 0 10px 24px -18px rgba(11,31,58,.55);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+.fbj-citylinks-link:focus-visible {
+  outline: 2px solid #F4700A;
+  outline-offset: 2px;
+  border-color: #F4700A;
+}
+.fbj-citylinks-text { min-width: 0; flex: 1; }
 .fbj-citylinks-city {
   display: block;
   font-family: 'DM Sans', sans-serif;
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.3;
   color: #0B1F3A;
+  overflow-wrap: anywhere;
 }
 .fbj-citylinks-county {
   display: block;
-  margin-top: 2px;
+  margin-top: 3px;
   font-family: 'DM Sans', sans-serif;
   font-size: 12px;
   color: #6B7C90;
 }
+.fbj-citylinks-go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #F4F7FB;
+  color: #0B1F3A;
+  transition: background .15s ease, color .15s ease;
+}
+.fbj-citylinks-go svg { width: 14px; height: 14px; }
+.fbj-citylinks-link:hover .fbj-citylinks-go { background: #F4700A; color: #fff; }
+
 .fbj-citylinks-guides {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -1297,4 +1346,182 @@
 @media (max-width: 600px) {
   .fbj-citylinks { padding: 40px 16px; }
   .fbj-citylinks-h2 { font-size: 27px; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   HEADER NAVIGATION — src/lib/nav.js, behaviour in public/assets/fbj.js
+
+   Three things this adds to the captured Elementor header:
+     1. a toggle button beside each dropdown link, so the panel opens for a
+        keyboard and a thumb as well as for a mouse;
+     2. real product photographs in the Jerseys and Uniforms panels;
+     3. a Locations panel carrying every city in locations.json, which is what
+        replaces the footer column the owner asked to have removed.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* The item is a link and a toggle side by side now, not one anchor. */
+.fbj-nav-item--dd {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.fbj-nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-height: 44px;                 /* the visible box is small; the target is not */
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #5A7A96;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.fbj-nav-toggle:hover { color: #FF8C2A; background: rgba(255,255,255,0.06); }
+.fbj-nav-item--dd:hover .fbj-nav-arrow,
+.fbj-nav-item--dd.is-open .fbj-nav-arrow { transform: rotate(180deg); color: #FF8C2A; }
+
+/* Clicked or opened from the keyboard. The hover rule above it still applies;
+   this is the second way in, not a replacement for the first. */
+.fbj-nav-item--dd.is-open .fbj-nav-dropdown {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* A visible focus ring on every control in the header. Removing an outline
+   without replacing it is the single most common keyboard defect there is. */
+.fbj-nav-link:focus-visible,
+.fbj-nav-toggle:focus-visible,
+.fbj-nav-dd-link:focus-visible,
+.fbj-hdr-mob-link:focus-visible,
+.fbj-mobsec-btn:focus-visible,
+.fbj-mobsec-link:focus-visible,
+.fbj-hdr-burger:focus-visible {
+  outline: 2px solid #FF8C2A;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Product thumbnails. enhanceImages() wraps every <img> in a <picture>, and
+   without display:contents the wrapper becomes the flex child and the image
+   loses its sizing — see testing_picture_display_contents. */
+.fbj-nav-dropdown picture,
+.fbj-mobsec-panel picture { display: contents; }
+
+.fbj-nav-dd-thumb {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #0B1F3A;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+/* With a 52px picture in it, a dropdown row is a card rather than a line. */
+.fbj-nav-dropdown .fbj-nav-dd-link {
+  min-height: 44px;
+  gap: 12px;
+  padding: 8px 10px;
+  line-height: 1.3;
+}
+
+/* ---- The Locations panel ---- */
+.fbj-nav-dropdown--wide {
+  /* Never wider than the viewport it is centred in, at any width. */
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 14px;
+}
+.fbj-nav-dd-head {
+  margin: 2px 4px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5A7A96;
+}
+.fbj-nav-dd-cities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+.fbj-nav-dd-link--city {
+  display: block;
+  min-height: 44px;
+  padding: 7px 10px;
+}
+.fbj-nav-dd-city { display: block; font-size: 13px; font-weight: 600; color: #DCE6F2; }
+.fbj-nav-dd-link--city:hover .fbj-nav-dd-city { color: #FFFFFF; }
+.fbj-nav-dd-county { display: block; margin-top: 1px; font-size: 11px; color: #6F8CA8; }
+.fbj-nav-dd-link--cta { color: #FF8C2A; font-weight: 600; min-height: 44px; }
+
+/* ---- The mobile drawer's expandable sections ---- */
+.fbj-hdr-mobile.fbj-open {
+  /* The drawer now holds twenty cities behind a disclosure, so a fixed 700px
+     ceiling would clip it. It scrolls instead of being cut off. */
+  max-height: min(82vh, 820px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fbj-mobsec { border-bottom: 1px solid rgba(255,255,255,0.05); }
+.fbj-mobsec-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #A3B5CC;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.fbj-mobsec-btn:hover { background: rgba(255,255,255,0.05); color: #FFFFFF; }
+.fbj-mobsec-btn > svg:first-child { color: #F4700A; flex-shrink: 0; }
+.fbj-mobsec-btn > span { flex: 1; min-width: 0; }
+.fbj-mobsec-btn .fbj-nav-arrow { transition: transform 0.2s ease; }
+.fbj-mobsec-btn[aria-expanded="true"] { color: #FFFFFF; }
+.fbj-mobsec-btn[aria-expanded="true"] .fbj-nav-arrow { transform: rotate(180deg); color: #FF8C2A; }
+
+.fbj-mobsec-panel { padding: 2px 0 10px 8px; }
+.fbj-mobsec-panel[hidden] { display: none; }
+.fbj-mobsec-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #A3B5CC;
+  text-decoration: none;
+}
+.fbj-mobsec-link:hover { background: rgba(244,112,10,0.1); color: #FFFFFF; text-decoration: none; }
+.fbj-mobsec-link > svg { color: #F4700A; flex-shrink: 0; }
+.fbj-mobsec-link .fbj-nav-dd-thumb { width: 44px; height: 44px; }
+.fbj-mobsec-link--city { display: block; padding: 6px 12px; }
+.fbj-mobsec-city { display: block; font-size: 13.5px; font-weight: 600; color: #DCE6F2; }
+.fbj-mobsec-county { display: block; margin-top: 1px; font-size: 11px; color: #6F8CA8; }
+.fbj-mobsec-link--cta { color: #FF8C2A; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fbj-nav-dropdown,
+  .fbj-nav-arrow,
+  .fbj-hdr-mobile,
+  .fbj-citylinks-link,
+  .fbj-citylinks-go { transition: none !important; }
+  .fbj-citylinks-link:hover { transform: none; }
 }

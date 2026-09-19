@@ -1,0 +1,400 @@
+/* Product page, below the hero: the tab set, the size-chart dialog and the
+   related-products grid. Same palette and type as the hero — navy #0B1F3A,
+   orange #F4700A, Barlow Condensed for headings, DM Sans for everything else.
+
+   Sources: src/lib/product-tabs.js, src/lib/related.js, src/lib/product-hero.js
+   Behaviour: public/assets/fbj-product-hero.js */
+
+.fbj-tabs,
+.fbj-rp,
+.fbj-sc {
+  --pp-navy: #0B1F3A;
+  --pp-navy-2: #0E2347;
+  --pp-orange: #F4700A;
+  --pp-orange-2: #FF8C2A;
+  --pp-muted: #5A7A96;
+  --pp-line: #E2E8F0;
+  --pp-tint: #F5F7FA;
+  font-family: 'DM Sans', 'DM Sans Fallback', sans-serif;
+  color: var(--pp-navy);
+}
+.fbj-tabs *, .fbj-rp *, .fbj-sc * { box-sizing: border-box; }
+.fbj-rp picture, .fbj-tabs picture { display: contents; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE TAB SET
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.fbj-tabs {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 34px 16px 44px;
+  /* The strip is sticky-adjacent: the site has a sticky header, so a tab
+     scrolled to must clear it. scroll-margin does that without JS. */
+  scroll-margin-top: 90px;
+}
+
+.fbj-tabs__list {
+  display: flex;
+  gap: 8px;                      /* 8px between adjacent touch targets */
+  padding: 0 0 4px;
+  margin: 0 0 22px;
+  border-bottom: 1px solid var(--pp-line);
+  /* Three tabs with a hint under each do not fit 360px. The strip scrolls
+     rather than wrapping, so the tabs stay one row and stay 44px tall. */
+  overflow-x: auto;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fbj-tabs__tab {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 2px;
+  min-height: 56px;
+  padding: 10px 18px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 10px 10px 0 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--pp-muted);
+  transition: color .15s ease, background .15s ease, border-color .15s ease;
+}
+.fbj-tabs__tab:hover { background: var(--pp-tint); color: var(--pp-navy); }
+.fbj-tabs__tab.is-active {
+  color: var(--pp-navy);
+  border-bottom-color: var(--pp-orange);
+  background: var(--pp-tint);
+}
+.fbj-tabs__tab:focus-visible { outline: 3px solid var(--pp-orange); outline-offset: 2px; }
+.fbj-tabs__tab-label {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+.fbj-tabs__tab-hint { font-size: 12px; line-height: 1.3; color: var(--pp-muted); }
+.fbj-tabs__tab.is-active .fbj-tabs__tab-hint { color: #47607A; }
+
+.fbj-tabs__panel { animation: fbj-tab-in .22s ease both; }
+.fbj-tabs__panel[hidden] { display: none; }
+/* Opacity and transform only. Animating height forces layout on every frame
+   and is what makes a panel transition stutter. */
+@keyframes fbj-tab-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 65-75 characters is the measure the eye tracks; 68ch lands inside it at the
+   16px this site sets. Tables are exempt — they get the full width and their
+   own scroll container. */
+.fbj-tabs__measure > :not(.fbj-tablescroll) { max-width: 68ch; }
+.fbj-tabs__measure { font-size: 16px; line-height: 1.7; color: #33455B; }
+.fbj-tabs__measure p { margin: 0 0 14px; }
+.fbj-tabs__measure h2,
+.fbj-tabs__measure h3 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--pp-navy);
+  line-height: 1.12;
+}
+.fbj-tabs__measure h2 { font-size: clamp(26px, 3.4vw, 34px); margin: 26px 0 10px; }
+.fbj-tabs__measure h3 { font-size: clamp(19px, 2.4vw, 23px); margin: 24px 0 8px; }
+.fbj-tabs__measure > *:first-child { margin-top: 0; }
+.fbj-tabs__measure a { color: #0B4FA8; text-underline-offset: 2px; }
+.fbj-tabs__measure a:focus-visible { outline: 3px solid var(--pp-orange); outline-offset: 2px; }
+.fbj-tabs__measure ul, .fbj-tabs__measure ol { margin: 0 0 16px; padding-left: 22px; }
+.fbj-tabs__measure li { margin: 0 0 8px; }
+
+.fbj-tabs__note {
+  padding: 12px 14px;
+  border-left: 3px solid var(--pp-orange);
+  border-radius: 0 8px 8px 0;
+  background: var(--pp-tint);
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #3C5068;
+}
+
+.fbj-tabs__h3 {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--pp-navy);
+  margin: 28px 0 10px;
+}
+.fbj-tabs__measure .fbj-tabs__h3:first-child { margin-top: 0; }
+
+/* ---- the generated specification table ---- */
+.fbj-spec {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.fbj-spec__caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 10px;
+  font-size: 13px;
+  color: var(--pp-muted);
+}
+.fbj-spec th,
+.fbj-spec td {
+  padding: 12px 14px;
+  border: 1px solid var(--pp-line);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.55;
+}
+.fbj-spec th {
+  width: 210px;
+  background: var(--pp-tint);
+  font-weight: 600;
+  color: var(--pp-navy);
+  white-space: normal;
+}
+.fbj-spec td { color: #33455B; }
+.fbj-spec tbody tr:nth-child(even) td { background: #FBFCFE; }
+.fbj-spec em { font-style: normal; color: var(--pp-orange); font-weight: 600; }
+
+/* The captured six-column matrix. It keeps its own inline colors; all this
+   does is stop it being wider than the phone it is read on. */
+.fbj-tabs .fbj-tablescroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 18px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE SIZE-CHART DIALOG
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.fbj-buy__liverow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+}
+.fbj-buy__liverow .fbj-buy__live { margin: 0; }
+
+.fbj-buy__sizechart {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--pp-line);
+  border-radius: 10px;
+  background: #fff;
+  font: 600 14px 'DM Sans', sans-serif;
+  color: var(--pp-navy);
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.fbj-buy__sizechart svg { width: 17px; height: 17px; color: var(--pp-orange); }
+.fbj-buy__sizechart:hover { border-color: var(--pp-orange); background: var(--pp-tint); }
+.fbj-buy__sizechart:focus-visible { outline: 3px solid var(--pp-orange); outline-offset: 2px; }
+
+.fbj-sc { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; }
+.fbj-sc[hidden] { display: none; }
+.fbj-sc__backdrop { position: absolute; inset: 0; background: rgba(6,16,30,.68); }
+.fbj-sc__dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1000px, 100%);
+  max-height: min(88vh, 900px);
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 40px 80px -30px rgba(6,16,30,.7);
+  overflow: hidden;
+}
+.fbj-sc__dialog:focus { outline: none; }
+.fbj-sc__dialog:focus-visible { outline: 3px solid var(--pp-orange); outline-offset: -3px; }
+.fbj-sc__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--pp-line);
+  background: var(--pp-navy);
+  color: #fff;
+}
+.fbj-sc__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.fbj-sc__close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255,255,255,.08);
+  color: #fff;
+  cursor: pointer;
+}
+.fbj-sc__close svg { width: 20px; height: 20px; }
+.fbj-sc__close:hover { background: var(--pp-orange); }
+.fbj-sc__close:focus-visible { outline: 3px solid var(--pp-orange-2); outline-offset: 2px; }
+.fbj-sc__body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.fbj-sc__foot {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--pp-line);
+  background: var(--pp-tint);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #3C5068;
+}
+
+/* The section is moved into the dialog whole, so its page framing — the dark
+   decorative background, the outer padding — has to stand down while it is a
+   dialog body rather than a page section. */
+.fbj-sc__body .fbj-psg-wrap { padding: 0; background: #fff; }
+.fbj-sc__body .fbj-psg-bg { display: none; }
+.fbj-sc__body .fbj-psg-inner { padding: 18px 16px 24px; max-width: none; }
+
+/* Sticky header row and zebra striping, for a table read at arm's length on a
+   phone. The "Most Popular" row keeps the highlight the chart already gives it
+   and is drawn above the stripe. */
+.fbj-psg-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.fbj-psg-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.fbj-psg-table tbody tr:nth-child(even) > td { background: rgba(11,31,58,.028); }
+.fbj-psg-table tbody tr.fbj-psg-row-popular > td { background: rgba(244,112,10,.07); }
+
+@media (max-width: 700px) {
+  .fbj-sc { padding: 0; }
+  .fbj-sc__dialog { width: 100%; max-height: 100vh; height: 100%; border-radius: 0; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RELATED PRODUCTS
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.fbj-rp { background: var(--pp-tint); border-top: 1px solid var(--pp-line); padding: 48px 0 54px; }
+.fbj-rp__in { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+.fbj-rp__head { max-width: 62ch; margin: 0 0 22px; }
+.fbj-rp__h2 {
+  margin: 0 0 8px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: clamp(28px, 4vw, 38px);
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--pp-navy);
+}
+.fbj-rp__h2 span { color: var(--pp-orange); }
+.fbj-rp__lede { margin: 0; font-size: 15px; line-height: 1.6; color: #45566B; }
+
+.fbj-rp__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (min-width: 760px)  { .fbj-rp__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1040px) { .fbj-rp__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.fbj-rp__card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--pp-line);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.fbj-rp__card:hover {
+  border-color: var(--pp-orange);
+  box-shadow: 0 18px 34px -26px rgba(11,31,58,.6);
+  transform: translateY(-2px);
+}
+/* Same tint behind the photo as the gallery stage, and a fixed square box so
+   nothing moves as the pictures arrive. */
+.fbj-rp__media {
+  display: block;
+  aspect-ratio: 1 / 1;
+  background: var(--pp-tint);
+  border-bottom: 1px solid var(--pp-line);
+}
+.fbj-rp__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.fbj-rp__body { display: flex; flex-direction: column; gap: 6px; padding: 12px 13px 14px; }
+.fbj-rp__name { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.fbj-rp__name a { color: var(--pp-navy); text-decoration: none; }
+.fbj-rp__name a:hover { color: var(--pp-orange); }
+.fbj-rp__name a:focus-visible { outline: 3px solid var(--pp-orange); outline-offset: 2px; border-radius: 4px; }
+.fbj-rp__price { margin: 0 0 2px; font-size: 15px; color: var(--pp-navy); }
+.fbj-rp__price span { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--pp-muted); }
+.fbj-rp__price strong { font-family: 'Barlow Condensed', sans-serif; font-size: 24px; font-weight: 800; }
+.fbj-rp__price small { font-size: 12.5px; color: var(--pp-muted); }
+
+.fbj-rp__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--pp-navy);
+  color: #fff !important;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  transition: background .15s ease;
+}
+.fbj-rp__add:hover { background: var(--pp-orange); color: #fff !important; text-decoration: none; }
+.fbj-rp__add:focus-visible { outline: 3px solid var(--pp-orange); outline-offset: 2px; }
+.fbj-rp__add.added { background: #1E9E62; }
+/* cart.js appends WooCommerce's own "View cart" link after a successful add. */
+.fbj-rp__body .added_to_cart {
+  margin-top: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--pp-navy);
+  text-align: center;
+}
+.fbj-rp__more { margin: 22px 0 0; font-size: 15px; }
+.fbj-rp__more a { color: var(--pp-navy); font-weight: 600; }
+
+@media (max-width: 600px) {
+  .fbj-tabs { padding: 26px 16px 34px; }
+  .fbj-tabs__tab { padding: 9px 14px; }
+  .fbj-tabs__tab-label { font-size: 18px; }
+  .fbj-rp { padding: 36px 0 40px; }
+  .fbj-rp__body { padding: 10px 11px 12px; }
+  .fbj-rp__price strong { font-size: 21px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fbj-tabs__panel { animation: none; }
+  .fbj-rp__card, .fbj-buy__sizechart, .fbj-tabs__tab, .fbj-rp__add { transition: none; }
+  .fbj-rp__card:hover { transform: none; }
+}

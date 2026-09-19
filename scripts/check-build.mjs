@@ -39,6 +39,9 @@ const prices = JSON.parse(fs.readFileSync('src/data/prices.json', 'utf8'));
 const PLACEHOLDER = /(?:&#0?36;|\$)<?[^>]*>?\s*4\.00\b/;
 const priced = new Set(Object.values(prices.products).map((n) => n.toFixed(2)));
 
+// Read before the page loop: the header assertions below need it per page.
+const locationsData = JSON.parse(fs.readFileSync('src/data/locations.json', 'utf8'));
+
 const BRITISH = /\b(colour\w*|fibre\w*|programme\w*|centre\w*|customis\w*|organis\w*|specialis\w*|favourite\w*|behaviour\w*|centimetre\w*|catalogue\w*|optimis(?:e|ed|es|ing|ation)|moulded?|labelled?)\b/i;
 
 // "no minimum" in any spelling, including the "no strict minimum" the FAQ page
@@ -221,6 +224,56 @@ for (const file of pages) {
     }
   }
 
+  /* ── The header's Locations menu, and the footer list it replaced ─────────
+   *
+   * The owner asked for the footer's twenty-name "Cities We Serve" column to
+   * go. Those twenty pages were reported "Discovered — currently not indexed"
+   * the last time they depended on a handful of inbound links, and that column
+   * was the fix. So the column may only leave if something site-wide replaces
+   * it: src/lib/nav.js puts every city in the header's Locations panel, on
+   * every page. These two assertions are a pair — the second is what makes the
+   * first safe, and neither is allowed to hold on its own.
+   */
+  // Matched on the footer's own markup, not on the words: /locations/ is
+  // titled "Basketball Jersey Suppliers Across Florida | Cities We Serve" and
+  // a text search flags that page for saying what it is.
+  if (/fbj-ftr-col--cities|fbj-ftr-col-links--cities|<div class="fbj-ftr-col-title">Cities We Serve<\/div>/.test(html)) {
+    problems.push(`${route} — the footer still carries the "Cities We Serve" column`);
+  }
+  if (!html.includes('id="fbj-dd-locations"')) {
+    problems.push(`${route} — no Locations menu in the header`);
+  } else {
+    const panel = html.slice(html.indexOf('id="fbj-dd-locations"'));
+    const missing = locationsData.filter((l) => !panel.includes(`href="/${l.slug}/"`));
+    if (missing.length) {
+      problems.push(`${route} — the Locations menu is missing ${missing.length} of `
+        + `${locationsData.length} cities (${missing.slice(0, 3).map((l) => l.city).join(', ')})`);
+    }
+  }
+  /* Three dropdowns, three toggle buttons, three panels — and no anchor left
+   * pretending to be a menu trigger. Reordering the header transforms once
+   * left every dropdown on hover-only with no toggle at all, and everything
+   * still built, deployed and looked right; counting is what catches that. */
+  {
+    const btns = (html.match(/data-fbj-dd-btn/g) || []).length;
+    const panels = (html.match(/data-fbj-dd-panel/g) || []).length;
+    if (btns !== 3) problems.push(`${route} — ${btns} dropdown toggle buttons in the header, expected 3`);
+    if (panels !== 3) problems.push(`${route} — ${panels} dropdown panels in the header, expected 3`);
+    // `aria-haspopup="true"` is the captured nav trigger's; the size-chart
+    // button's own `aria-haspopup="dialog"` is correct and stays.
+    if (/aria-haspopup="true"/.test(html)) {
+      problems.push(`${route} — a nav link still carries aria-haspopup="true"; the panel opens from a button now`);
+    }
+    const thumbs = (html.match(/class="fbj-nav-dd-thumb"/g) || []).length;
+    if (thumbs < 20) problems.push(`${route} — only ${thumbs} product thumbnails in the navigation, expected 20`);
+  }
+  if (!html.includes('data-fbj-mobsec-btn')) {
+    problems.push(`${route} — the mobile drawer has no expandable sections`);
+  }
+  if (!/id="fbj-mobsec-locations"/.test(html)) {
+    problems.push(`${route} — the mobile drawer has no Locations section`);
+  }
+
   /* ── The rebuilt product hero ─────────────────────────────────────────────
    *
    * A transform that silently does nothing looks exactly like a transform that
@@ -278,6 +331,49 @@ for (const file of pages) {
       if (got !== want) problems.push(`${route} — the "${label}" tile reads ${got === null ? 'nothing' : `"${got}"`}, expected "${want}"`);
     }
 
+    /* ── The three sections rebuilt on 2026-09-19 ───────────────────────────
+     *
+     * A transform that silently does nothing looks exactly like a transform
+     * that had nothing to do. Each of these asserts BOTH halves: the new
+     * markup is present and the markup it replaced is gone, so a boundary
+     * that quietly stops matching fails the build rather than shipping a page
+     * with the old section stacked under the new one.
+     */
+    if (!html.includes('data-fbj-tabs')) problems.push(`${route} — the rebuilt tab set is missing`);
+    if (html.includes('wc-tabs-wrapper')) problems.push(`${route} — WooCommerce's tab markup is still here`);
+    if (!/<div[^>]*role="tablist"/.test(html)) problems.push(`${route} — the tab strip has no role="tablist"`);
+    if (!html.includes('class="fbj-spec"')) problems.push(`${route} — Specifications has no real spec table`);
+    for (const id of ['tab-description_tab', 'tab-specifications_tab', 'tab-faqs_tab']) {
+      if (!html.includes(`aria-controls="${id}"`)) problems.push(`${route} — no tab controls ${id}`);
+      if (!html.includes(`id="${id}"`)) problems.push(`${route} — the ${id} panel is missing`);
+    }
+
+    if (!html.includes('fbj-rp__grid')) problems.push(`${route} — the related-products grid was not rebuilt`);
+    if (html.includes('<section class="related products">')) {
+      problems.push(`${route} — WooCommerce's related-products loop is still here`);
+    }
+    /* Adding one piece from a related card is an order this store cannot
+     * fulfil. Every add link in the grid asks for the minimum. */
+    for (const m of html.matchAll(/class="fbj-rp__add[^"]*" href="([^"]*)"[^>]*data-quantity="(\d+)"/g)) {
+      if (Number(m[2]) < 10) problems.push(`${route} — a related card adds ${m[2]}, below the minimum`);
+      if (!/quantity=10\b/.test(m[1])) problems.push(`${route} — a related card's href does not ask for 10`);
+    }
+
+    // The size chart was on the page and buried. The button is what surfaces it.
+    // Matched on the button's own class: `data-fbj-sizechart` is also the
+    // prefix of `data-fbj-sizechart-modal`, so an includes() on the attribute
+    // passes when only the dialog is there and the button is gone.
+    if (!html.includes('class="fbj-buy__sizechart"')) problems.push(`${route} — no size-chart button in the buy area`);
+    if (!html.includes('data-fbj-sizechart-modal')) problems.push(`${route} — no size-chart dialog`);
+    if (!/role="dialog"[^>]*aria-modal="true"|aria-modal="true"[^>]*role="dialog"/.test(html)) {
+      problems.push(`${route} — the size-chart dialog is not marked up as a modal dialog`);
+    }
+
+    // The SVG recolor tool the owner asked to have removed.
+    for (const dead of ['data-dz-form', 'fbj-dz-canvas', 'data-canvas', 'in your colors']) {
+      if (html.includes(dead)) problems.push(`${route} — the old jersey builder is still here (${dead})`);
+    }
+
     const rows = [...html.matchAll(/<li[^>]*><span>([^<]+)<\/span><strong>\$([\d.]+)<\/strong>/g)]
       .map((m) => [m[1], m[2]]);
     if (expected != null) {
@@ -287,6 +383,73 @@ for (const file of pages) {
         problems.push(`${route} — tier table shows ${got.join('/') || 'nothing'}, expected ${want.join('/')}`);
       } else stat.tierTables++;
     }
+  }
+}
+
+/* ── The design tool prices what the product pages price ─────────────────────
+ *
+ * The tool shows a "from $X / piece" on every picker tile and an estimate
+ * built from it. Those figures are read from prices.json at build time, which
+ * is the same call the product page's price card and the Product schema's
+ * Offer make — but "read from the same file" is a claim about the code, and
+ * this is the claim about the OUTPUT. A tile that quotes a figure the product
+ * page does not is the exact shape of the misrepresentation that has suspended
+ * a sibling site's Merchant Center listing three times.
+ *
+ * Both surfaces are checked: the JSON the browser prices the estimate from,
+ * and the text a reader actually sees on the tile.
+ */
+{
+  let toolPages = 0;
+  let tilesChecked = 0;
+  for (const file of pages) {
+    const html = fs.readFileSync(file, 'utf8');
+    const rel = path.relative(DIST, path.dirname(file));
+    const route = rel === '' ? '/' : `/${rel}/`;
+    if (!html.includes('data-fbj-design-data')) continue;
+    toolPages += 1;
+
+    const json = html.match(/<script type="application\/json" data-fbj-design-data>([\s\S]*?)<\/script>/)?.[1];
+    if (!json) { problems.push(`${route} — the design tool ships no data block`); continue; }
+    let data;
+    try { data = JSON.parse(json.replace(/\\u003c/g, '<')); }
+    catch { problems.push(`${route} — the design tool's data block is not valid JSON`); continue; }
+
+    if (data.moq !== prices.minimumPieces) {
+      problems.push(`${route} — the design tool's minimum is ${data.moq}, prices.json says ${prices.minimumPieces}`);
+    }
+    for (const [slug, p] of Object.entries(data.products || {})) {
+      const want = prices.products[slug];
+      if (want == null) problems.push(`${route} — the design tool offers ${slug}, which prices.json does not price`);
+      else if (Number(p.price).toFixed(2) !== want.toFixed(2)) {
+        problems.push(`${route} — the design tool prices ${slug} at ${p.price}, product pages say ${want}`);
+      }
+      if (!p.img) problems.push(`${route} — the design tool shows ${slug} with no photo`);
+    }
+
+    // The visible figure on each tile, not only the one in the data block.
+    for (const m of html.matchAll(/name="product" value="([a-z0-9-]+)"[\s\S]{0,1400}?<em>from \$([\d.]+) \/ piece<\/em>/g)) {
+      tilesChecked += 1;
+      const want = prices.products[m[1]];
+      if (want == null || m[2] !== want.toFixed(2)) {
+        problems.push(`${route} — the ${m[1]} tile reads $${m[2]}, prices.json says ${want ?? 'nothing'}`);
+      }
+    }
+  }
+  // The tool is on 42 product pages and on /design-your-jersey/.
+  if (toolPages < 43) problems.push(`the design tool is on ${toolPages} pages, expected 43`);
+  if (tilesChecked < toolPages * 10) {
+    problems.push(`only ${tilesChecked} design-tool tile prices were readable across ${toolPages} pages `
+      + '— the tile markup changed shape and this check stopped checking anything');
+  }
+  console.log(`  design-tool pages    : ${toolPages}, ${tilesChecked} tile prices verified`);
+
+  // The word the owner asked never to appear is already checked per page; this
+  // covers the assets a page links to rather than inlines.
+  for (const asset of ['assets/fbj-design.js', 'assets/fbj-design.css', 'assets/fbj.js',
+                       'assets/fbj-product-hero.js', 'assets/fbj-product-page.css']) {
+    const raw = fs.readFileSync(path.join(DIST, asset), 'utf8');
+    if (/configurator/i.test(raw)) problems.push(`${asset} — says "configurator"`);
   }
 }
 
@@ -375,7 +538,7 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
    * POST re-sends the entire multipart body, which on this form can be an 8 MB
    * artwork file. It works, it just uploads everything twice. */
   for (const f of ['public/assets/cart.js', 'public/assets/fbj.js',
-                   'src/components/QuickQuote.astro', 'src/components/JerseyDesigner.astro']) {
+                   'public/assets/fbj-design.js', 'src/components/QuickQuote.astro']) {
     for (const m of fs.readFileSync(f, 'utf8').matchAll(/["'](\/api\/[a-z-]+)(["'])/g)) {
       problems.push(`${f} — posts to ${m[1]} with no trailing slash; it will 308 and re-send the body`);
     }
@@ -423,7 +586,7 @@ console.log(`  "no minimum" claims  : ${stat.noMinimum}`);
  * pages that SHOULD be linked and confirm each one is, rather than spot-checking
  * the ones that are.
  */
-const locations = JSON.parse(fs.readFileSync('src/data/locations.json', 'utf8'));
+const locations = locationsData;
 const inbound = new Map();
 for (const file of pages) {
   const html = fs.readFileSync(file, 'utf8')

@@ -7,6 +7,8 @@ import { productCitiesSection, homeCitiesSection, homeGuidesSection } from '../l
 import { applyProductContent, polishPage, splitForDesigner } from '../lib/product-sections.js';
 import { productHero, quickAnswers, heroImage, QQ_SLOT } from '../lib/product-hero.js';
 import { addDescriptionTab } from '../lib/product-description.js';
+import { replaceRelated } from '../lib/related.js';
+import { modernizeTabs } from '../lib/product-tabs.js';
 import { addCategoryContent, hasCategoryContent, categoryFaqs, categorySlug }
   from '../lib/category-content.js';
 import { addPageFaqs, hasPageFaqs, pageFaqs } from '../lib/page-faqs.js';
@@ -14,7 +16,7 @@ import { extractFaqs, faqSchema, breadcrumbSchema, pageTitleFrom, schemaTags } f
 import { enhanceImages } from '../lib/images.js';
 import Shell from '../layouts/Shell.astro';
 import QuickQuote from '../components/QuickQuote.astro';
-import JerseyDesigner from '../components/JerseyDesigner.astro';
+import { designTool } from '../lib/design-tool.js';
 
 export function getStaticPaths() {
   // 404 is emitted by src/pages/404.astro so the host can serve it as the
@@ -54,11 +56,18 @@ const body = productSlug
     // The starting price comes from src/data/prices.json — the same call the
     // Offer in the head makes — so the page states the figure its structured
     // data claims. See site.js and src/lib/prices.js.
-    ? showStartingPrice(
+    // replaceRelated runs LAST of the product transforms: applyProductContent
+    // locates the end of the five-section block by finding the WooCommerce
+    // "Related products" heading, so the heading has to still be there when it
+    // runs.
+    ? replaceRelated(showStartingPrice(
         productHero(
-          addDescriptionTab(applyProductContent(page.content, productSlug), productSlug),
+          modernizeTabs(
+            addDescriptionTab(applyProductContent(page.content, productSlug), productSlug),
+            productSlug),
           productSlug),
-        productSlug) + productCitiesSection(productSlug, pageTitleFrom(page.content))
+        productSlug), productSlug, pageTitleFrom(page.content))
+      + productCitiesSection(productSlug, pageTitleFrom(page.content))
     : page.route === '/'
       ? polishPage(page.content) + homeCitiesSection() + homeGuidesSection()
       : hasCatContent
@@ -98,11 +107,9 @@ const [beforeQuote, afterQuote] = (beforeDesigner ?? '').includes(QQ_SLOT)
   ? beforeDesigner.split(QQ_SLOT)
   : [beforeDesigner, ''];
 
-// Open the designer on the garment the page is about. "Shorts" and "uniform"
-// are the only two the catalogue distinguishes; everything else is a jersey.
-const designerGarment = /shorts/i.test(productSlug ?? '') ? 'Shorts'
-  : /uniform|full-set/i.test(productSlug ?? '') ? 'Full uniform set'
-  : 'Jersey';
+// The head <title>, which is what every form on this site sends as
+// `referer_title` so the enquiry email names the page it came from.
+const headTitle = page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '';
 
 const faqs = extractFaqs(html);
 // A category page's FAQs come from the source data rather than being scraped
@@ -126,16 +133,7 @@ const jsonLd = schemaTags([
       <Fragment set:html={beforeQuote} />
       <QuickQuote productName={pageTitle} pageTitle={page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? pageTitle} />
       <Fragment set:html={afterQuote} />
-      <section class="fbj-dz fbj-dz--embedded" id="fbj-designer">
-        <div class="fbj-dz-inner">
-          <JerseyDesigner
-            embedded
-            garment={designerGarment}
-            productName={pageTitle}
-            refererTitle={page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? pageTitle}
-          />
-        </div>
-      </section>
+      <Fragment set:html={enhanceImages(designTool({ ownSlug: productSlug, headingLevel: 'h2', refererTitle: headTitle || pageTitle }))} />
       <Fragment set:html={afterDesigner} />
     </>
   ) : productSlug ? (

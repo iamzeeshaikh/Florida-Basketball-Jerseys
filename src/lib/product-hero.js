@@ -169,7 +169,10 @@ const SIZE_RANGE = {
 export const TURNAROUND_CHIP = '1&ndash;2 weeks';
 export const TURNAROUND_SENTENCE = '1 to 2 weeks after you approve the design';
 
-function sizeRanges(slug) {
+/** "Adult S–5XL, Youth XS–XL" — the ranges this product's charts cover.
+ *  Exported because the specification table states the same fact, and two
+ *  copies of it would eventually disagree. */
+export function sizeRanges(slug) {
   const tabs = productContent[slug]?.sizing?.tabs ?? ['adult'];
   return tabs.map((t) => SIZE_RANGE[t]).filter(Boolean).join(', ');
 }
@@ -293,6 +296,50 @@ function description(short) {
         </div>`;
 }
 
+/* ── The size chart ──────────────────────────────────────────────────────────
+ *
+ * The chart was already on the page — tabs for adult, youth and shorts, an
+ * inches/centimetres toggle, a "Most Popular" row — but two thirds of the way
+ * down, under three other sections. A buyer choosing a quantity is exactly the
+ * person who needs it, and they were being asked to leave the buy area, scroll
+ * past everything, and find their way back.
+ *
+ * The button sits beside the stepper and opens the chart in a dialog. The
+ * dialog is filled by MOVING the existing section into it rather than by
+ * copying it: the size tabs are switched by an inline `fbj_psg_tab` handler
+ * that looks its panels up by id, and a copy would put two elements with the
+ * same id in one document — after which the tabs in the dialog would switch
+ * the tables behind it. Moving keeps one of everything, and the section goes
+ * back where it was when the dialog closes.
+ */
+function hasSizeGuide(slug) {
+  const wanted = productContent[slug]?.sections;
+  return !wanted || wanted.includes('psg');
+}
+
+function sizeChartButton(slug) {
+  if (!hasSizeGuide(slug)) return '';
+  return `<button type="button" class="fbj-buy__sizechart" data-fbj-sizechart
+                  aria-haspopup="dialog">${I.ruler}<span>Size chart</span></button>`;
+}
+
+function sizeChartModal(slug, title) {
+  if (!hasSizeGuide(slug)) return '';
+  return `<div class="fbj-sc" data-fbj-sizechart-modal hidden>
+      <div class="fbj-sc__backdrop" data-fbj-sc-close></div>
+      <div class="fbj-sc__dialog" role="dialog" aria-modal="true" aria-labelledby="fbj-sc-title" tabindex="-1">
+        <div class="fbj-sc__head">
+          <h2 class="fbj-sc__title" id="fbj-sc-title">${esc(title)} &mdash; size chart</h2>
+          <button type="button" class="fbj-sc__close" data-fbj-sc-close aria-label="Close the size chart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="fbj-sc__body" data-fbj-sc-body></div>
+        <p class="fbj-sc__foot">Not sure? Send us your players' heights and weights with your quote and we will size each one before production.</p>
+      </div>
+    </div>`;
+}
+
 function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
   const unit = unitWord(slug);
   const one = singularUnit(slug);
@@ -324,8 +371,11 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
           <a class="fbj-btn fbj-btn--primary fbj-buy__add" href="${addHref}"
              data-quantity="${MINIMUM_QTY}" data-fbj-add>${I.cart}<span>Add to Cart</span></a>
         </form>
-        <p class="fbj-buy__live" aria-live="polite" data-fbj-total
-           data-base="${base.toFixed(2)}" data-unit="${esc(unit)}" data-one="${esc(one)}">${MINIMUM_QTY} ${esc(unit)} &times; ${money(base)} = <strong>${money(base * MINIMUM_QTY)}</strong></p>
+        <div class="fbj-buy__liverow">
+          <p class="fbj-buy__live" aria-live="polite" data-fbj-total
+             data-base="${base.toFixed(2)}" data-unit="${esc(unit)}" data-one="${esc(one)}">${MINIMUM_QTY} ${esc(unit)} &times; ${money(base)} = <strong>${money(base * MINIMUM_QTY)}</strong></p>
+          ${sizeChartButton(slug)}
+        </div>
 
         <div class="fbj-buy__alt">
           <a class="fbj-btn fbj-btn--dark" href="#fbj-designer">${I.pencil}<span>Design Your ${esc(productContent[slug]?.noun ?? 'Kit')}</span></a>
@@ -508,6 +558,7 @@ export function productHero(html, slug) {
       </div>
     </div>
     ${lightbox(title)}
+    ${sizeChartModal(slug, title)}
   </section>
   ${quickAnswersSection(quickAnswers(slug, title))}
   ${QQ_SLOT}`;

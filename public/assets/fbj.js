@@ -14,6 +14,75 @@
 (function () {
   'use strict';
 
+  /* ------------------------------------------------ 0. header navigation
+   *
+   * The captured header opened its dropdowns on `:hover` and nothing else.
+   * That is not a menu a keyboard can reach, and on a touch screen the first
+   * tap follows the link rather than revealing the panel. src/lib/nav.js adds
+   * a toggle button beside each link; this is what makes it work:
+   *
+   *   click / Enter / Space on the toggle   opens and closes the panel
+   *   Escape                                closes it and returns focus
+   *   a click anywhere else                 closes it
+   *   hover                                 still opens it, from CSS alone
+   *
+   * The open state is a class on the item, so the CSS keeps one description of
+   * what "open" looks like rather than two that can disagree.
+   */
+  function initNav() {
+    var items = [].slice.call(document.querySelectorAll('[data-fbj-dd]'));
+
+    function close(item) {
+      item.classList.remove('is-open');
+      var btn = item.querySelector('[data-fbj-dd-btn]');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+    function closeAll(except) {
+      items.forEach(function (i) { if (i !== except) close(i); });
+    }
+
+    items.forEach(function (item) {
+      var btn = item.querySelector('[data-fbj-dd-btn]');
+      if (!btn) return;
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var open = item.classList.contains('is-open');
+        closeAll(item);
+        item.classList.toggle('is-open', !open);
+        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+      });
+      // Escape from anywhere inside the panel returns to the control that
+      // opened it, rather than dropping focus at the top of the document.
+      item.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' && e.key !== 'Esc') return;
+        if (!item.classList.contains('is-open')) return;
+        close(item);
+        btn.focus();
+      });
+    });
+
+    if (items.length) {
+      document.addEventListener('click', function (e) {
+        if (!e.target.closest || !e.target.closest('[data-fbj-dd]')) closeAll(null);
+      });
+    }
+
+    // The drawer's sections. `hidden` rather than a class, so the links inside
+    // a closed section are out of the tab order as well as out of sight.
+    [].forEach.call(document.querySelectorAll('[data-fbj-mobsec-btn]'), function (btn) {
+      var panel = document.getElementById(btn.getAttribute('aria-controls'));
+      if (!panel) return;
+      btn.addEventListener('click', function () {
+        var open = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        panel.hidden = open;
+      });
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initNav);
+  else initNav();
+
   // ----------------------------------------------------- 1. Elementor form
   function elementorMessage(form, cls, text) {
     var wrap = form.querySelector('.elementor-message-group');

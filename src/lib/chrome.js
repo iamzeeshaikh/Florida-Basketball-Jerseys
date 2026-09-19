@@ -1,7 +1,7 @@
 import chrome from '../data/chrome.json';
-import locations from '../data/locations.json';
 import { rewrite, dropFontImports, trailingSlashLinks } from './site.js';
 import { enhanceImages } from './images.js';
+import { enhanceHeader } from './nav.js';
 
 // The header and footer each inlined a <style> block — 10,024 and 8,950 bytes —
 // into all 76 pages. They now live in /assets/fbj-chrome.css, requested once and
@@ -9,38 +9,22 @@ import { enhanceImages } from './images.js';
 const CHROME_STYLE = /<style[^>]*>[\s\S]*?<\/style>/g;
 const stripChromeStyles = (html) => (html ? html.replace(CHROME_STYLE, '') : html);
 
-/**
- * A "Cities We Serve" column in the footer.
+/*
+ * The footer's "Cities We Serve" column: removed, 2026-09-19.
  *
- * The city pages exist and link to each other, but nothing on the rest of the
- * site linked to any of them — which makes them orphans: reachable from the
- * sitemap and from nowhere a reader or a crawler would actually walk. One
- * footer column fixes that for all twenty at once.
+ * It was added here because the twenty city pages were orphans — reachable
+ * from the sitemap and from nowhere a reader walks — and one footer column
+ * fixed that for all twenty at once. The owner has asked for the list to go:
+ * a single column of twenty city names is the longest thing in the footer and
+ * it reads as a directory dump rather than as navigation.
  *
- * Injected here rather than edited into chrome.json, which is the captured
- * WordPress footer and is better left as the migration artifact. This way the
- * list also stays generated from locations.json, so adding a city adds its
- * link without anyone remembering to.
- *
- * It listed the first EIGHT cities, which left the other twelve with between
- * three and six inbound links each on a 110-page site while those eight had
- * 110. Search Console reported all twenty as "Discovered — currently not
- * indexed". The column now carries every city in locations.json: a footer link
- * is the cheapest inbound link there is, and the cost of twelve more is a
- * slightly taller column.
+ * Deleting it alone would put those pages straight back where they were, so it
+ * does not ship alone. src/lib/nav.js puts a Locations menu in the header —
+ * site-wide, on every page, carrying every city in locations.json — and the
+ * home page block in city-links.js still lists all twenty. The inbound-link
+ * floor in scripts/check-build.mjs is what proves the replacement is at least
+ * as good as what it replaced.
  */
-function citiesColumn() {
-  const links = locations
-    .map((l) => `<a href="/${l.slug}/" class="fbj-ftr-col-link">${l.city} Basketball Jerseys</a>`)
-    .join('\n          ');
-  return `<div class="fbj-ftr-col fbj-ftr-col--cities">
-        <div class="fbj-ftr-col-title">Cities We Serve</div>
-        <div class="fbj-ftr-col-links fbj-ftr-col-links--cities">
-          ${links}
-          <a href="/locations/" class="fbj-ftr-col-link">All Florida cities</a>
-        </div>
-      </div>`;
-}
 
 const COMPANY_COL = '<div class="fbj-ftr-col">\n        <div class="fbj-ftr-col-title">Company</div>';
 
@@ -60,12 +44,6 @@ function addDesigner(html) {
     + html.slice(i);
 }
 
-function addCities(html) {
-  if (!html || html.includes('Cities We Serve')) return html;
-  const i = html.indexOf(COMPANY_COL);
-  if (i < 0) return html;                      // footer changed shape: leave it alone
-  return html.slice(0, i) + citiesColumn() + '\n      ' + html.slice(i);
-}
 
 /**
  * Remove the opening-hours line from the footer's contact column.
@@ -109,10 +87,16 @@ const tokens = {
  * identical across every page on this site, so `chromeDiff` is normally empty;
  * it is kept so a future page that does differ still reproduces exactly.
  */
+/* The header pass runs BEFORE enhanceImages so the product thumbnails it adds
+ * are offered as WebP and lazy-loaded like every other image on the site. */
+const forRegion = (name) => (name === 'header' ? enhanceHeader : (x) => x);
+
 export function region(name, page) {
   const diff = page.chromeDiff?.[name];
-  if (!diff) return trailingSlashLinks(enhanceImages(dropHours(addDesigner(addCities(stripChromeStyles(dropFontImports(rewrite(chrome[name]))))))));
+  const finish = (html) => trailingSlashLinks(enhanceImages(forRegion(name)(
+    dropHours(addDesigner(stripChromeStyles(dropFontImports(rewrite(html))))))));
+  if (!diff) return finish(chrome[name]);
   const out = tokens[name].slice();
   for (const [i, tag] of Object.entries(diff)) out[i] = tag;
-  return trailingSlashLinks(enhanceImages(dropHours(addDesigner(addCities(stripChromeStyles(dropFontImports(rewrite(out.join('')))))))));
+  return finish(out.join(''));
 }
