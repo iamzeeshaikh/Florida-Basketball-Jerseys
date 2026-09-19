@@ -11,6 +11,17 @@ sitemaps the WordPress site published, kept in scripts/yoast-sitemaps/ as the
 source of that data. Pages Yoast never listed (pagination, mostly) fall back to
 their own article:modified_time.
 
+Those dates describe the WordPress copy, not this one, so a change made here --
+a new price on every product, a rebuilt footer on every page -- leaves the whole
+sitemap claiming it was last touched months ago, which is the opposite of what a
+recrawl needs. SITEMAP_LASTMOD overrides every entry with one date for exactly
+that case:
+
+    SITEMAP_LASTMOD=2026-09-19 python3 scripts/build-sitemap.py
+
+Use it only when a change really did touch every page; a date stamped on pages
+that did not change is noise Google learns to ignore.
+
 Run after `astro build`; it reads dist/ and writes public/sitemap.xml.
 """
 import glob
@@ -25,6 +36,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
 YOAST = os.path.join(ROOT, "scripts", "yoast-sitemaps")
 OUT = os.path.join(ROOT, "public", "sitemap.xml")
+# One date for every URL, for a change that genuinely touched every page.
+OVERRIDE_LASTMOD = os.environ.get("SITEMAP_LASTMOD") or None
 
 CANONICAL = re.compile(r'rel=["\']canonical["\'][^>]*href=["\']([^"\']+)', re.I)
 CANONICAL_ALT = re.compile(r'href=["\']([^"\']+)["\'][^>]*rel=["\']canonical', re.I)
@@ -86,7 +99,7 @@ def main():
     dropped_images = []
     for url in sorted(urls, key=sort_key):
         lastmod, images = yoast.get(url, (None, []))
-        lastmod = lastmod or urls[url]
+        lastmod = OVERRIDE_LASTMOD or lastmod or urls[url]
         out.append("\t<url>")
         out.append("\t\t<loc>%s</loc>" % escape(url))
         if lastmod:

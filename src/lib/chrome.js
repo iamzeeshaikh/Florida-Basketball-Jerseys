@@ -21,17 +21,21 @@ const stripChromeStyles = (html) => (html ? html.replace(CHROME_STYLE, '') : htm
  * WordPress footer and is better left as the migration artifact. This way the
  * list also stays generated from locations.json, so adding a city adds its
  * link without anyone remembering to.
+ *
+ * It listed the first EIGHT cities, which left the other twelve with between
+ * three and six inbound links each on a 110-page site while those eight had
+ * 110. Search Console reported all twenty as "Discovered — currently not
+ * indexed". The column now carries every city in locations.json: a footer link
+ * is the cheapest inbound link there is, and the cost of twelve more is a
+ * slightly taller column.
  */
-const FOOTER_CITY_COUNT = 8;
-
 function citiesColumn() {
-  const shown = locations.slice(0, FOOTER_CITY_COUNT);
-  const links = shown
+  const links = locations
     .map((l) => `<a href="/${l.slug}/" class="fbj-ftr-col-link">${l.city} Basketball Jerseys</a>`)
     .join('\n          ');
-  return `<div class="fbj-ftr-col">
+  return `<div class="fbj-ftr-col fbj-ftr-col--cities">
         <div class="fbj-ftr-col-title">Cities We Serve</div>
-        <div class="fbj-ftr-col-links">
+        <div class="fbj-ftr-col-links fbj-ftr-col-links--cities">
           ${links}
           <a href="/locations/" class="fbj-ftr-col-link">All Florida cities</a>
         </div>

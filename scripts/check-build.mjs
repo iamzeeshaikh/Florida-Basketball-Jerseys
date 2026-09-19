@@ -25,7 +25,18 @@ const pages = [];
 })(DIST);
 
 const problems = [];
-const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0 };
+const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0 };
+
+/* ── The $4.00 placeholder ───────────────────────────────────────────────────
+ *
+ * WooCommerce shipped all 42 products at $4.00 and the migration carried it.
+ * The figure a reader sees, the figure in the Offer and the figure the cart
+ * multiplies all come from src/data/prices.json now; these assertions are what
+ * stops one of the three drifting back. See src/lib/prices.js.
+ */
+const prices = JSON.parse(fs.readFileSync('src/data/prices.json', 'utf8'));
+const PLACEHOLDER = /(?:&#0?36;|\$)<?[^>]*>?\s*4\.00\b/;
+const priced = new Set(Object.values(prices.products).map((n) => n.toFixed(2)));
 
 const BRITISH = /\b(colour\w*|fibre\w*|programme\w*|centre\w*|customis\w*|organis\w*|specialis\w*|favourite\w*|behaviour\w*|centimetre\w*)\b/i;
 
@@ -44,6 +55,30 @@ for (const file of pages) {
   if (html.includes('"FAQPage"')) stat.faq++;
   if (html.includes('BreadcrumbList')) stat.crumbs++;
   if (/@import\s+url\(\s*['"]?https:\/\/fonts\.googleapis/.test(html)) stat.inlineFontImport++;
+
+  // Nothing on this site costs $4.00 any more; a page that still says so has a
+  // price the pricing pass did not reach.
+  if (PLACEHOLDER.test(html)) { stat.placeholderPrice++; problems.push(`${route} — still prints the $4.00 placeholder`); }
+
+  // A product page must show its price AND publish the same number, so a
+  // shopper arriving from a merchant listing reads what the listing promised.
+  const isProductPage = route.startsWith('/product/') && route !== '/product/' && !route.includes('/page/');
+  if (isProductPage) {
+    const slug = route.slice('/product/'.length, -1);
+    const expected = prices.products[slug];
+    const shown = html.match(/class="fbj-price-lead-amount">\$([\d.]+)</)?.[1] ?? null;
+    const offers = [...html.matchAll(/"@type":"Offer","price":"([\d.]+)"/g)].map((m) => m[1]);
+    if (expected == null) problems.push(`${route} — no entry in src/data/prices.json`);
+    else if (shown !== expected.toFixed(2)) problems.push(`${route} — page shows ${shown ?? 'no price'}, prices.json says ${expected.toFixed(2)}`);
+    else if (!offers.includes(expected.toFixed(2))) problems.push(`${route} — Offer says ${offers.join('/') || 'nothing'}, page shows ${shown}`);
+    else stat.pricedPages++;
+    if (!html.includes('fbj-price-note')) problems.push(`${route} — price is stated with no note on what it is a price for`);
+  }
+
+  // Every priced Offer anywhere on the site must carry a figure prices.json knows.
+  for (const m of html.matchAll(/"@type":"Offer","price":"([\d.]+)"/g)) {
+    if (!priced.has(m[1])) problems.push(`${route} — Offer price ${m[1]} is not in prices.json`);
+  }
 
   const withoutAria = html.replace(/aria-labelledby/g, '');
   if (BRITISH.test(withoutAria)) { stat.british++; if (problems.length < 6) problems.push(`${route} — British spelling`); }
@@ -83,6 +118,51 @@ console.log(`  FAQPage pages        : ${stat.faq}`);
 console.log(`  BreadcrumbList pages : ${stat.crumbs}`);
 console.log(`  inline font @import  : ${stat.inlineFontImport}`);
 console.log(`  British spellings    : ${stat.british}`);
+console.log(`  $4.00 placeholders   : ${stat.placeholderPrice}`);
+console.log(`  products priced 3 ways: ${stat.pricedPages}`);
+
+/* ── Inbound links to the pages Google would not index ───────────────────────
+ *
+ * All twenty city pages and the thirteen guides were reported "Discovered —
+ * currently not indexed". Twelve cities had three to six inbound links on a
+ * 110-page site. These assertions are the denominator check: enumerate the
+ * pages that SHOULD be linked and confirm each one is, rather than spot-checking
+ * the ones that are.
+ */
+const locations = JSON.parse(fs.readFileSync('src/data/locations.json', 'utf8'));
+const inbound = new Map();
+for (const file of pages) {
+  const html = fs.readFileSync(file, 'utf8')
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/g, ' ');
+  for (const m of html.matchAll(/href="(?:https:\/\/floridabasketballjerseys\.com)?(\/[^"#?]*)"/g)) {
+    if (!inbound.has(m[1])) inbound.set(m[1], new Set());
+    inbound.get(m[1]).add(file);
+  }
+}
+/* The static assets the browser downloads never pass through a page template,
+ * so nothing above would notice a placeholder left in one. /cart/ kept its
+ * $4.00 for exactly this reason: its tiles print the symbol as a literal `$`
+ * where every other template prints `&#036;`. */
+for (const asset of ['assets/catalogue.json', 'assets/loops.json', 'assets/cart-templates.json']) {
+  const raw = fs.readFileSync(path.join(DIST, asset), 'utf8');
+  const amounts = [...raw.matchAll(/(?:&#0?36;|\\?\$)<\/span>\s*([\d.]+)/g)].map((m) => m[1]);
+  const bad = amounts.filter((a) => !priced.has(a));
+  if (bad.length) problems.push(`${asset} — ${bad.length} amount(s) not in prices.json: ${[...new Set(bad)].join(', ')}`);
+  for (const m of raw.matchAll(/"price":"?([\d.]+)"?/g)) {
+    if (!priced.has(Number(m[1]).toFixed(2))) problems.push(`${asset} — price ${m[1]} is not in prices.json`);
+  }
+}
+
+const linkFloor = 20;
+for (const loc of locations) {
+  const n = inbound.get(`/${loc.slug}/`)?.size ?? 0;
+  if (n < linkFloor) problems.push(`/${loc.slug}/ — only ${n} inbound pages (floor ${linkFloor})`);
+}
+for (const hub of ['/locations/', '/blog/', '/design-your-jersey/', '/product/page/2/', '/product/page/3/']) {
+  if (!inbound.has(hub)) problems.push(`${hub} — nothing links to it`);
+}
+const cityLinks = locations.reduce((a, l) => a + (inbound.get(`/${l.slug}/`)?.size ?? 0), 0);
+console.log(`  city-page inbound    : ${cityLinks} page→city links across ${locations.length} cities`);
 
 // The zero-effect guard: if a transform is wired up it must have done something.
 if (stat.imgs > 0 && stat.wrapped === 0) problems.push('image transform wrapped NOTHING — it is wired up but doing nothing');

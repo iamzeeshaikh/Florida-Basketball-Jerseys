@@ -1,9 +1,13 @@
 ---
 // Storefront's error template, captured from a URL that does not exist.
 import pages from '../data/pages.json';
-import { rewrite } from '../lib/site.js';
+import { rewrite, markPriceAsFrom } from '../lib/site.js';
+import { applyPrices } from '../lib/prices.js';
 import Shell from '../layouts/Shell.astro';
 
 const page = pages['404'];
 ---
-<Shell page={page}><Fragment set:html={rewrite(page.content)} /></Shell>
+{/* The 404 template carries a product grid of its own, so it needs the same
+    pricing pass every other listing gets — it was the one page still printing
+    the $4.00 placeholder after the rest of the site was fixed. */}
+<Shell page={page}><Fragment set:html={markPriceAsFrom(applyPrices(rewrite(page.content)))} /></Shell>

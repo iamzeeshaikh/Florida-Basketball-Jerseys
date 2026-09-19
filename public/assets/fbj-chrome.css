@@ -1189,3 +1189,112 @@
   color: #F4700A;
 }
 .fbj-price-lead-unit { font-size: 13px; color: #5A6B7D; }
+
+/* ── The starting-price caveat, under the price on a product page ───────────
+   The amount alone reads as what a finished jersey costs, which is exactly how
+   the old $4.00 placeholder was read. See src/lib/site.js showStartingPrice. */
+.fbj-price-note {
+  margin: 6px 0 0;
+  max-width: 46em;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5A6B7D;
+}
+
+/* ── Footer "Cities We Serve": twenty names, not eight ─────────────────────
+   The column keeps its single-column shape — splitting it in two made the city
+   names wrap to three lines each in the narrow footer cell — and simply runs
+   longer than its neighbours, which is what a directory column looks like. */
+.fbj-ftr-col-links--cities { row-gap: 2px; }
+
+/* ── City and guide link blocks (src/lib/city-links.js) ─────────────────────*/
+.fbj-citylinks { padding: 56px 20px; background: #F7F9FC; }
+.fbj-citylinks--guides { background: #fff; }
+.fbj-citylinks--product { background: #fff; border-top: 1px solid #E4EAF2; }
+.fbj-citylinks-inner { max-width: 1140px; margin: 0 auto; }
+.fbj-citylinks-h2 {
+  margin: 0 0 8px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #0B1F3A;
+  text-transform: uppercase;
+}
+.fbj-citylinks-lede {
+  margin: 0 0 24px;
+  max-width: 62em;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #45566B;
+}
+.fbj-citylinks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.fbj-citylinks-link {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid #E4EAF2;
+  border-radius: 8px;
+  background: #fff;
+  text-decoration: none;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.fbj-citylinks-link:hover { border-color: #F4700A; transform: translateY(-1px); }
+.fbj-citylinks-city {
+  display: block;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: #0B1F3A;
+}
+.fbj-citylinks-county {
+  display: block;
+  margin-top: 2px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  color: #6B7C90;
+}
+.fbj-citylinks-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+.fbj-citylinks-guide {
+  display: block;
+  padding: 14px 16px;
+  border: 1px solid #E4EAF2;
+  border-radius: 8px;
+  background: #F7F9FC;
+  text-decoration: none;
+}
+.fbj-citylinks-guide:hover { border-color: #F4700A; }
+.fbj-citylinks-guide-title {
+  display: block;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #0B1F3A;
+}
+.fbj-citylinks-guide-meta {
+  display: block;
+  margin-top: 4px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  color: #6B7C90;
+}
+.fbj-citylinks-more {
+  margin: 20px 0 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+}
+.fbj-citylinks-more a { color: #0B1F3A; font-weight: 600; }
+@media (max-width: 600px) {
+  .fbj-citylinks { padding: 40px 16px; }
+  .fbj-citylinks-h2 { font-size: 27px; }
+}

@@ -1,3 +1,5 @@
+import { priceOf, slugFromUrl, money, PRICE_NOTE } from './prices.js';
+
 export const PROD_ORIGIN = 'https://floridabasketballjerseys.com';
 
 // Absolute page URLs (canonicals, Open Graph, schema, internal links) are
@@ -256,12 +258,17 @@ export function merchantOffer(head) {
   return head.replace(OFFER_BLOCK, (block) => {
     let o;
     try { o = JSON.parse(block); } catch { return block; }
-    const price = Number(o.price ?? o.lowPrice);
+    // The figure WordPress wrote is a $4.00 placeholder. The offer is priced
+    // from src/data/prices.json instead, keyed on the product URL the offer
+    // already carries, so the schema states the same number the page prints.
+    // A product with no entry there keeps whatever WordPress said rather than
+    // being quietly dropped — see scripts/check-build.mjs, which fails on one.
+    const price = priceOf(slugFromUrl(o.url)) ?? Number(o.price ?? o.lowPrice);
     // No usable figure means no offer we could stand behind; leave it alone.
     if (!(price > 0)) return block;
     return JSON.stringify({
       '@type': 'Offer',
-      price: String(price),
+      price: price.toFixed(2),
       priceCurrency: o.priceCurrency || 'USD',
       url: o.url,
       availability: o.availability || 'https://schema.org/InStock',
@@ -291,15 +298,28 @@ export function merchantOffer(head) {
  */
 const PRODUCT_H1 = /<h1[^>]*class="[^"]*elementor-heading-title[^"]*"[^>]*>[\s\S]*?<\/h1>/;
 
-export function showStartingPrice(html, offer) {
-  if (!html || !offer || html.includes('fbj-price-lead')) return html;
-  const amount = offer.currency === 'USD'
-    ? `$${offer.price.toFixed(2)}`
-    : `${offer.price.toFixed(2)} ${offer.currency}`;
+/**
+ * The starting price, and what it is a price for, under the product's <h1>.
+ *
+ * The figure comes from src/data/prices.json via priceOf(), the same call
+ * merchantOffer() makes for the schema, so the two cannot disagree. The line
+ * below it exists because a bare number invites the reading the $4.00
+ * placeholder got: that this is what a finished jersey costs. It is the
+ * per-piece rate at the quantity the rate is quoted for, and the invoice is
+ * settled on quantity, fabric and decoration.
+ *
+ * @param slug the product slug; a product prices.json does not know keeps its
+ *             page unpriced rather than being given an invented figure.
+ */
+export function showStartingPrice(html, slug) {
+  if (!html || html.includes('fbj-price-lead')) return html;
+  const price = priceOf(slug);
+  if (price === null) return html;
   return html.replace(PRODUCT_H1, (h1) => `${h1}\n<p class="fbj-price-lead">`
     + '<span class="fbj-price-from">From</span>'
-    + `<span class="fbj-price-lead-amount">${amount}</span>`
-    + '<span class="fbj-price-lead-unit">per unit</span></p>');
+    + `<span class="fbj-price-lead-amount">${money(price)}</span>`
+    + '<span class="fbj-price-lead-unit">per unit</span></p>'
+    + `\n<p class="fbj-price-note">${PRICE_NOTE}</p>`);
 }
 
 /* ── Links to pages that were never built ───────────────────────────────────
