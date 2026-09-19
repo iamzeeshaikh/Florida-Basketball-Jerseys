@@ -134,6 +134,11 @@ await widths('checkout', '/checkout/');
     await page.evaluate(() => document.querySelectorAll('#fbj-psg-adult').length === 1));
   ok('size chart: background scroll is locked',
     await page.evaluate(() => document.body.style.overflow === 'hidden'));
+  ok('size chart: the WhatsApp launcher is out of the way',
+    await page.evaluate(() => {
+      const b = document.querySelector('.zee-wa-btn');
+      return !b || getComputedStyle(b).display === 'none';
+    }));
   ok('size chart: focus is inside the dialog',
     await page.evaluate(() => !!document.activeElement.closest('.fbj-sc__dialog')));
   // its own tabs still switch
@@ -155,6 +160,11 @@ await widths('checkout', '/checkout/');
     }));
   ok('size chart: scroll is unlocked again',
     await page.evaluate(() => document.body.style.overflow === ''));
+  ok('size chart: the WhatsApp launcher comes back',
+    await page.evaluate(() => {
+      const b = document.querySelector('.zee-wa-btn');
+      return !b || getComputedStyle(b).display !== 'none';
+    }));
   await page.close();
 }
 

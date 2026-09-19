@@ -206,6 +206,11 @@
 .fbj-buy__sizechart:hover { border-color: var(--pp-orange); background: var(--pp-tint); }
 .fbj-buy__sizechart:focus-visible { outline: 3px solid var(--pp-orange); outline-offset: 2px; }
 
+/* The floating WhatsApp launcher is fixed at z-index 2147483000, which no
+   dialog can out-stack. It is hidden while the size chart is open instead —
+   on a 390px screen it sits exactly on top of the dialog's closing note. */
+html.fbj-modal-open .zee-wa-btn { display: none !important; }
+
 .fbj-sc { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; }
 .fbj-sc[hidden] { display: none; }
 .fbj-sc__backdrop { position: absolute; inset: 0; background: rgba(6,16,30,.68); }

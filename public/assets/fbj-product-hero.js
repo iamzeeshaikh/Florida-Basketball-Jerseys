@@ -323,14 +323,19 @@
     section.parentNode.insertBefore(home, section);
     body.appendChild(section);
     modal.hidden = false;
-    // The page behind a dialog must not scroll under it.
+    // The page behind a dialog must not scroll under it, and the floating
+    // WhatsApp launcher must not sit on top of it. That button is fixed at
+    // z-index 2147483000 — deliberately above everything — so it cannot be
+    // out-stacked; it is taken out of the way instead, and put back on close.
     document.body.style.overflow = 'hidden';
+    document.documentElement.classList.add('fbj-modal-open');
     dialog.focus();
     document.addEventListener('keydown', onKey, true);
   }
 
   function close() {
     modal.hidden = true;
+    document.documentElement.classList.remove('fbj-modal-open');
     if (home.parentNode) {
       home.parentNode.insertBefore(section, home);
       home.parentNode.removeChild(home);
