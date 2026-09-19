@@ -124,6 +124,54 @@ export function splitNavTriggers(html) {
   );
 }
 
+/* ── Links the header no longer carries ──────────────────────────────────────
+ *
+ * The owner asked for About and Contact to come out of the main menu on
+ * 2026-09-19: the bar had grown to seven items and the two pages a visitor
+ * reaches least were taking the same weight as the six products.
+ *
+ * Same condition as the footer's city list. A page may leave the header only
+ * if it is still linked somewhere else on every page, and both are: the
+ * footer's Company column carries "About Us" and "Contact Us", and the bottom
+ * bar carries a second pair. scripts/check-build.mjs asserts that on every
+ * page rather than trusting this comment.
+ *
+ * Nothing that reaches the business goes with them. The phone number is in the
+ * top bar, in the desktop row and in the drawer; the email is in the top bar;
+ * "Get a Free Quote" is in both the desktop actions and the drawer. This is a
+ * shorter menu, not fewer ways to get in touch.
+ *
+ * The removal is by href, and whether it matched is not assumed: assertGone
+ * re-reads the finished header and throws if either path is still linked
+ * there. A rewrite that silently matches nothing is the failure mode this
+ * whole file is built to avoid, and it is the one a diff never shows.
+ */
+const DROP_FROM_HEADER = ['/about', '/contact'];
+
+function dropNavItems(html) {
+  let out = html;
+  for (const href of DROP_FROM_HEADER) {
+    const re = new RegExp(
+      `\\s*<div class="fbj-nav-item">\\s*<a href="${href}\\/?" class="fbj-nav-link">[^<]*</a>\\s*</div>`,
+      'g');
+    out = out.replace(re, '');
+  }
+  return out;
+}
+
+function assertGone(html) {
+  // The header region only: the footer links both pages, deliberately.
+  const at = html.indexOf('class="fbj-hdr-wrap"');
+  const end = html.indexOf('</header>', at);
+  const header = at < 0 ? html : html.slice(at, end < 0 ? html.length : end);
+  const left = DROP_FROM_HEADER.filter((h) => new RegExp(`href="${h}\\/?"`).test(header));
+  if (left.length) {
+    throw new Error(`nav: ${left.join(' and ')} ${left.length > 1 ? 'are' : 'is'} still linked from `
+      + 'the header — the removal matched nothing, or the markup moved');
+  }
+  return html;
+}
+
 /* ── The Locations menu ──────────────────────────────────────────────────── */
 
 const PIN = '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">'
@@ -256,7 +304,7 @@ export function rebuildMobileMenu(html) {
     const e = old.indexOf('</a>', i);
     return s < 0 || e < 0 ? '' : old.slice(s, e + 4);
   };
-  const contact = keep('Contact Us');
+  // "Contact Us" is deliberately not carried over — see DROP_FROM_HEADER.
   const phone = keep('tel:+12134493746');
   const cta = keep('fbj-hdr-mob-cta');
 
@@ -279,7 +327,6 @@ ${mobileSection('fbj-mobsec-jerseys', 'Jerseys', SHIRT, mobileProductLinks(jerse
 
       <div class="fbj-hdr-mob-divider"></div>
 
-      ${contact}
       ${phone}
 
       ${cta}
@@ -308,6 +355,6 @@ export function enhanceHeader(html) {
   // including its `role="menu"`, so stripping the roles first left every
   // dropdown without a toggle button and back on hover-only — which built,
   // deployed and looked fine. scripts/check-build.mjs now counts the toggles.
-  return stripMenuRoles(rebuildMobileMenu(addLocationsItem(
-    splitNavTriggers(addNavThumbnails(html)))));
+  return assertGone(stripMenuRoles(dropNavItems(rebuildMobileMenu(addLocationsItem(
+    splitNavTriggers(addNavThumbnails(html)))))));
 }

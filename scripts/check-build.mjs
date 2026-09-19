@@ -267,6 +267,41 @@ for (const file of pages) {
     const thumbs = (html.match(/class="fbj-nav-dd-thumb"/g) || []).length;
     if (thumbs < 20) problems.push(`${route} — only ${thumbs} product thumbnails in the navigation, expected 20`);
   }
+  /* ── About and Contact left the main menu ────────────────────────────────
+   *
+   * Asked for on 2026-09-19, on the same condition as the footer's city list:
+   * a page may leave the header only while something else on every page still
+   * links it. Both halves are asserted, because either one alone is wrong —
+   * a header that still carries them means the removal matched nothing, and a
+   * page that links them nowhere else means two pages just became orphans.
+   *
+   * The header region is sliced out rather than searched for, because the
+   * footer links both of these deliberately and a whole-page search would flag
+   * the thing that makes the removal safe.
+   */
+  {
+    const at = html.indexOf('class="fbj-hdr-wrap"');
+    const end = html.indexOf('</header>', at);
+    const header = at < 0 ? '' : html.slice(at, end < 0 ? html.length : end);
+    /* Everything BELOW the header, which is where the footer lives. Taking the
+     * document head as well would count the canonical link and og:url as
+     * inbound links to the page itself, and /about/ would pass its own orphan
+     * check by linking to itself from its own <head>. */
+    const rest = at < 0 || end < 0 ? html : html.slice(end);
+    if (!header) problems.push(`${route} — no header to check`);
+    for (const href of ['/about/', '/contact/']) {
+      if (new RegExp(`href="(?:https://floridabasketballjerseys\\.com)?${href}"`).test(header)) {
+        problems.push(`${route} — ${href} is still in the main menu`);
+      }
+      if (!new RegExp(`href="(?:https://floridabasketballjerseys\\.com)?${href}"`).test(rest)) {
+        problems.push(`${route} — ${href} is linked nowhere outside the header; it is now an orphan`);
+      }
+    }
+    // The menu got shorter; the ways to reach the business did not.
+    if (!/href="tel:\+12134493746"/.test(header)) problems.push(`${route} — the header lost its phone number`);
+    if (!/href="mailto:/.test(header)) problems.push(`${route} — the header lost its email link`);
+    if (!/Get a Free Quote/.test(header)) problems.push(`${route} — the header lost its quote button`);
+  }
   if (!html.includes('data-fbj-mobsec-btn')) {
     problems.push(`${route} — the mobile drawer has no expandable sections`);
   }
