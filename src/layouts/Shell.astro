@@ -3,7 +3,7 @@
 // and footer, and the trailing vendor scripts. `[...path].astro` renders the
 // migrated pages with it; the cart-flow pages WordPress never served as HTML
 // borrow a captured record so they inherit identical chrome.
-import { rewrite, dropFontImports, trimUnusedFonts, noindexEmptyCategory, ensureMeta, noindexDuplicateArchive, pageOf, merchantOffer } from '../lib/site.js';
+import { rewrite, dropFontImports, trimUnusedFonts, noindexEmptyCategory, ensureMeta, noindexDuplicateArchive, pageOf, merchantOffer, dropMissingWordPressAssets } from '../lib/site.js';
 import categoryMeta from '../data/category-meta.json';
 import routeMeta from '../data/route-meta.json';
 import { ASSET_VERSION } from '../lib/assets.js';
@@ -20,7 +20,7 @@ const catSlug = page.route.startsWith('/product-category/')
   ? page.route.replace('/product-category/', '').replace(/\/$/, '') : null;
 const head = merchantOffer(noindexDuplicateArchive(
   noindexEmptyCategory(
-    ensureMeta(trimUnusedFonts(dropFontImports(rewrite(page.head))), {
+    ensureMeta(trimUnusedFonts(dropFontImports(dropMissingWordPressAssets(rewrite(page.head)))), {
       description: pageOf((catSlug ? categoryMeta[catSlug] : null)
         ?? routeMeta[page.route] ?? routeMeta[page.route.replace(/page\/\d+\/$/, '')] ?? null, page.route),
       image: ogImage ?? null,
@@ -66,6 +66,11 @@ const hasQuickQuote = isProduct
 {hasQuickQuote && <link rel="stylesheet" href={`/assets/fbj-quickquote.css?v=${ASSET_VERSION}`} />}
 {page.route.startsWith('/product-category/') && !page.route.includes('/page/') &&
   <link rel="stylesheet" href={`/assets/fbj-category.css?v=${ASSET_VERSION}`} />}
+{/* The order flow: the payment choice that replaced WooCommerce's "no payment
+    methods available" dead end, the order-note and date fields, and the mobile
+    Place Order bar. */}
+{['/cart/', '/checkout/', '/order-confirmed/'].includes(page.route) &&
+  <link rel="stylesheet" href={`/assets/fbj-checkout.css?v=${ASSET_VERSION}`} />}
 {(page.styles ?? []).map((href) => <link rel="stylesheet" href={`${href}?v=${ASSET_VERSION}`} />)}
 <!-- Google Analytics 4 -->
 <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-QDEE8XME62"></script>
@@ -79,7 +84,7 @@ const hasQuickQuote = isProduct
 		<Header page={page} />
 		<slot />
 		<Footer page={page} />
-<Fragment set:html={dropFontImports(rewrite(page.tail))} />
+<Fragment set:html={dropFontImports(dropMissingWordPressAssets(rewrite(page.tail)))} />
 <script src={`/assets/fbj.js?v=${ASSET_VERSION}`} data-v={ASSET_VERSION} defer></script>
 <script src={`/assets/cart.js?v=${ASSET_VERSION}`} data-v={ASSET_VERSION} defer></script>
 {/* after cart.js, which publishes window.fbjCart for the Add to Cart button */}

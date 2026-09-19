@@ -1,0 +1,306 @@
+/* Cart, checkout and order confirmation.
+ *
+ * The panels themselves are WooCommerce Blocks markup captured off the live
+ * site, so they arrive already styled by the theme's stylesheets. This file
+ * covers only what the capture never had: the payment choice that replaced the
+ * "no payment methods available" dead end, the order-note and date fields, the
+ * live region, and the mobile behaviour of the Place Order button.
+ *
+ * Colors and type are this site's own — navy #0B1F3A, orange #F4700A.
+ */
+
+.woocommerce-cart,
+.woocommerce-checkout,
+.fbj-oc {
+  --co-navy: #0B1F3A;
+  --co-orange: #F4700A;
+  --co-muted: #5A7A96;
+  --co-line: #E2E8F0;
+  --co-tint: #F5F7FA;
+  --co-green: #1E9E62;
+}
+
+/* ── The honeypot ─────────────────────────────────────────────────────────
+   Off-screen rather than display:none — a bot that reads computed styles
+   skips a hidden field, and skipping it is the whole point of the trap. */
+.fbj-hp {
+  position: absolute !important;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* ── The cart's live region ──────────────────────────────────────────────
+   Announced, not shown: the panel already prints the same figures. */
+.fbj-cart-live {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* ── How you would like to pay ───────────────────────────────────────────── */
+.fbj-pay { margin: 0 0 14px; }
+
+.fbj-pay .wc-block-components-radio-control__option {
+  display: block;
+  position: relative;
+  padding: 14px 16px 14px 46px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
+  margin: 0 0 10px;
+  cursor: pointer;
+  background: #fff;
+  transition: border-color .12s ease, background-color .12s ease;
+}
+.fbj-pay .wc-block-components-radio-control__option:last-child { margin-bottom: 0; }
+.fbj-pay .wc-block-components-radio-control__option:hover { border-color: var(--co-muted); }
+.fbj-pay .wc-block-components-radio-control__option-checked {
+  border-color: var(--co-orange);
+  background: #FFF7F0;
+  box-shadow: inset 0 0 0 1px var(--co-orange);
+}
+.fbj-pay .wc-block-components-radio-control__input {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--co-orange);
+}
+.fbj-pay .wc-block-components-radio-control__option:focus-within {
+  outline: 2px solid var(--co-orange);
+  outline-offset: 2px;
+}
+.fbj-pay .wc-block-components-radio-control__label-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.fbj-pay .wc-block-components-radio-control__label {
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--co-navy);
+}
+.fbj-pay .wc-block-components-radio-control__secondary-label {
+  font-size: 14px;
+  color: var(--co-muted);
+}
+.fbj-pay .wc-block-components-radio-control__description {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--co-muted);
+}
+
+.fbj-pay-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--co-tint);
+  border-left: 3px solid var(--co-green);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--co-navy);
+}
+.fbj-pay-note strong { color: var(--co-navy); }
+
+/* ── Order note, needed-by date, artwork ────────────────────────────────── */
+.fbj-note-field,
+.fbj-date-field,
+.fbj-file-field { margin-top: 14px; }
+.fbj-note-field[hidden] { display: none; }
+
+.fbj-note-field textarea,
+.fbj-date-field input,
+.fbj-file-field input {
+  display: block;
+  width: 100%;
+  /* 16px is not a style choice: iOS Safari zooms the viewport on focus for
+     anything smaller, and a zoomed checkout scrolls sideways. */
+  font-size: 16px;
+  font-family: inherit;
+  line-height: 1.5;
+  color: var(--co-navy);
+  background: #fff;
+  border: 1px solid var(--co-line);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+.fbj-note-field textarea:focus,
+.fbj-date-field input:focus,
+.fbj-file-field input:focus {
+  outline: 2px solid var(--co-orange);
+  outline-offset: 1px;
+  border-color: var(--co-orange);
+}
+.fbj-note-field label,
+.fbj-date-field label,
+.fbj-file-field label {
+  display: block;
+  order: -1;
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--co-navy);
+}
+.fbj-note-field,
+.fbj-date-field,
+.fbj-file-field { display: flex; flex-direction: column; }
+.fbj-file-field input { padding: 10px 12px; }
+
+.fbj-date-note {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--co-muted);
+}
+
+/* Nothing in the checkout may set a min-width that the viewport cannot meet;
+   a grid or table child defaults to min-width:auto and widens the document. */
+.wc-block-checkout,
+.wc-block-checkout__main,
+.wc-block-checkout__sidebar { min-width: 0; }
+
+/* Every text field, not only the ones added above. Same iOS reason. */
+.wc-block-checkout input[type="text"],
+.wc-block-checkout input[type="email"],
+.wc-block-checkout input[type="tel"],
+.wc-block-checkout input[type="date"],
+.wc-block-checkout select,
+.wc-block-checkout textarea { font-size: 16px; }
+
+/* ── Place Order ─────────────────────────────────────────────────────────── */
+.wc-block-components-checkout-place-order-button[disabled] {
+  opacity: .65;
+  cursor: progress;
+}
+
+@media (max-width: 860px) {
+  /* The button sits in a bar pinned to the bottom of the viewport while the
+     form is on screen, so it is always one thumb away — and, more to the
+     point, so the floating WhatsApp button can be lifted clear of it. A
+     free-floating FAB over a full-width button means the left of that button
+     opens WhatsApp instead of placing the order. */
+  .wc-block-checkout__actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    /* No negative side margins to bleed the bar to the screen edge: the form
+       is already full-bleed here, and -16px each side made the bar 32px wider
+       than the viewport and scrolled the whole page sideways. */
+    margin: 18px 0 0;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+    background: #fff;
+    border-top: 1px solid var(--co-line);
+    box-shadow: 0 -6px 18px rgba(11, 31, 58, .08);
+  }
+  .wc-block-checkout__actions_row { width: 100%; }
+  .wc-block-components-checkout-place-order-button { width: 100%; }
+
+  /* Clear of the bar above. The WhatsApp button's own rule is
+     `.zee-wa-btn { bottom: 14px }` at this width, scoped by Astro to one
+     class; a body-scoped descendant selector outranks it. */
+  body.woocommerce-checkout .zee-wa-btn { bottom: 86px; }
+}
+
+/* ── /order-confirmed/ ───────────────────────────────────────────────────── */
+.fbj-oc {
+  font-family: 'DM Sans', 'DM Sans Fallback', sans-serif;
+  color: var(--co-navy);
+  padding: 34px 0 56px;
+}
+.fbj-oc__in { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+.fbj-oc__tick {
+  width: 56px; height: 56px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(30, 158, 98, .12);
+  color: var(--co-green);
+  margin: 0 0 18px;
+}
+.fbj-oc h1 {
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: clamp(30px, 6vw, 44px);
+  line-height: 1.08;
+  margin: 0 0 10px;
+}
+.fbj-oc__lede { font-size: 17px; line-height: 1.6; margin: 0 0 24px; max-width: 62ch; }
+
+.fbj-oc__ref {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--co-line);
+  border-left: 4px solid var(--co-orange);
+  border-radius: 8px;
+  background: var(--co-tint);
+  margin: 0 0 26px;
+}
+.fbj-oc__ref-label {
+  font-size: 13px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--co-muted);
+}
+.fbj-oc__ref-value {
+  font-size: clamp(22px, 5vw, 28px); font-weight: 800; letter-spacing: .04em;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
+}
+.fbj-oc__ref-meta { font-size: 14px; color: var(--co-muted); width: 100%; }
+
+.fbj-oc h2 {
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
+  font-weight: 800; text-transform: uppercase;
+  font-size: 24px; margin: 0 0 14px;
+}
+.fbj-oc__steps { list-style: none; counter-reset: s; margin: 0 0 28px; padding: 0; }
+.fbj-oc__steps li {
+  counter-increment: s;
+  position: relative;
+  padding: 0 0 16px 46px;
+  font-size: 16px; line-height: 1.6;
+}
+.fbj-oc__steps li::before {
+  content: counter(s);
+  position: absolute; left: 0; top: 0;
+  width: 30px; height: 30px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--co-navy); color: #fff;
+  font-weight: 700; font-size: 15px;
+}
+.fbj-oc__note {
+  padding: 14px 16px; border-radius: 8px;
+  background: var(--co-tint); border-left: 3px solid var(--co-green);
+  font-size: 15px; line-height: 1.6; margin: 0 0 26px;
+}
+.fbj-oc__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.fbj-oc__actions a {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 13px 20px; border-radius: 6px;
+  font-weight: 700; font-size: 15px; text-decoration: none;
+  border: 1px solid transparent;
+}
+.fbj-oc__actions a.is-primary { background: var(--co-orange); color: #fff; }
+.fbj-oc__actions a.is-primary:hover { background: #D95F05; color: #fff; }
+.fbj-oc__actions a.is-ghost {
+  border-color: var(--co-line); color: var(--co-navy); background: #fff;
+}
+.fbj-oc__actions a.is-ghost:hover { border-color: var(--co-navy); }
+.fbj-oc__actions a:focus-visible { outline: 2px solid var(--co-orange); outline-offset: 2px; }
+
+/* Why a field is being asked for, under the field. Phone stopped being
+   optional when the store started taking cash on delivery. */
+.fbj-field-why {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--co-muted);
+}

@@ -26,6 +26,10 @@
     var meta = (f.id || "") + " " + (f.className || "") + " " + (f.getAttribute("action") || "") + " " + (f.getAttribute("role") || "");
     // Search boxes and WooCommerce sort/filter dropdowns are not leads.
     if (/search|woocommerce-ordering|orderby|filter/i.test(meta)) return;
+    // A form that reports its own event opts out, so one action is not counted
+    // twice under two names. The checkout sets this: it sends GA4's `purchase`
+    // with the order value, which a generic lead_form_submit cannot carry.
+    if (f.hasAttribute("data-ga-skip")) return;
     send(f.dataset.gaEvent || "lead_form_submit", {
       form_id: f.id || "",
       form_name: f.getAttribute("name") || "",

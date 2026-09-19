@@ -364,3 +364,41 @@ export function trailingSlashLinks(html) {
     return `${attr}="${href}/"`;
   });
 }
+
+/* ── The WordPress assets the mirror never fetched ───────────────────────────
+ *
+ * Every page on this site has thrown `ReferenceError: wp is not defined` since
+ * launch. WooCommerce Blocks enqueued `wp-hooks`, `wp-i18n`, the block-library
+ * stylesheet and ~35 prefetch hints for the Gutenberg runtime, all under
+ * /wp-includes/js/dist/ and /wp-includes/css/dist/ — directories the crawl
+ * never mirrored, because nothing on the captured pages linked into them in a
+ * way the asset walker followed. They 404 on the live domain today: 224 script
+ * tags, 62 stylesheets and 35 prefetches across 112 pages.
+ *
+ * The inline `wp.i18n.setLocaleData(...)` that WordPress prints straight after
+ * the i18n script then throws, on every page load, in every browser.
+ *
+ * Fetching the files would be the wrong fix. Nothing here can depend on them:
+ * the Blocks React app never hydrates on a static host — /cart/ and /checkout/
+ * are rendered by public/assets/cart.js against localStorage — and the site
+ * has been rendering correctly without the block-library stylesheet for a
+ * month. So the dead references are dropped instead: one fewer console error,
+ * and 300-odd requests that could only ever 404 never leave the browser.
+ *
+ * Only /wp-includes/{js,css}/dist/ is touched. jQuery, jQuery Migrate, the
+ * emoji loader and classic-themes.css live at other paths under
+ * /wp-includes/, they were mirrored, and they still load.
+ */
+const DEAD_WP = '/wp-includes/js/dist/';
+const DEAD_WP_CSS = '/wp-includes/css/dist/';
+
+export function dropMissingWordPressAssets(html) {
+  if (!html || (!html.includes(DEAD_WP) && !html.includes(DEAD_WP_CSS))) return html;
+  return html
+    // <script src="/wp-includes/js/dist/hooks.min.js"></script>
+    .replace(/<script\b[^>]*\bsrc=["'][^"']*\/wp-includes\/(?:js|css)\/dist\/[^"']*["'][^>]*>\s*<\/script>\s*/gi, '')
+    // the inline snippet WordPress prints after wp-i18n, which needs it
+    .replace(/<script\b[^>]*>[^<]*\bwp\.i18n\.setLocaleData\([\s\S]*?<\/script>\s*/gi, '')
+    // <link rel=stylesheet> and <link rel=prefetch as=script>
+    .replace(/<link\b[^>]*\bhref=["'][^"']*\/wp-includes\/(?:js|css)\/dist\/[^"']*["'][^>]*>\s*/gi, '');
+}

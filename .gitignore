@@ -9,3 +9,4 @@ audit/*.png
 audit/test-attachment.txt
 dist-local/
 scratch-extract/
+scratch/*.png

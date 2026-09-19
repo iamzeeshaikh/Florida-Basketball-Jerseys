@@ -110,11 +110,29 @@ function quoteWidget(hero) {
   return closed;
 }
 
-/** The four payment / DMCA badges. */
-function trustBadges(hero) {
+/* ── The badge strip ─────────────────────────────────────────────────────────
+ *
+ * WordPress shipped four images under the quote form: a DMCA protection badge,
+ * a Visa/Mastercard/Amex strip, a second card-logo image, and a "secure
+ * checkout" padlock set. Three of those four advertised a card checkout this
+ * store has never had — there was no payment gateway on the live site and
+ * there is no gateway now, by the owner's decision. A padlock over a checkout
+ * that cannot take a card is not a reassurance, it is a false one.
+ *
+ * The DMCA badge is kept: it is a real registration and it describes the
+ * artwork protection the site genuinely offers. The card logos are dropped and
+ * the space is given to four things the site can actually be held to.
+ */
+function dmcaBadge(hero) {
   const at = hero.indexOf('<div class="elementor-element elementor-element-45bca6a');
   if (at < 0) return '';
-  return (hero.slice(at).match(/<img\b[^>]*>/g) || []).join('\n            ');
+  const imgs = hero.slice(at).match(/<img\b[^>]*>/g) || [];
+  const dmca = imgs.find((img) => /dmca/i.test(img));
+  if (!dmca) return '';
+  // The capture left alt="" on every one of them, which is an image a screen
+  // reader is told to ignore. This one carries meaning.
+  return dmca.replace(/\salt="[^"]*"/, '')
+    .replace(/<img\b/, '<img alt="DMCA protected — our designs and photography are registered"');
 }
 
 /** WooCommerce's own add-to-cart id, off the button the template shipped. */
@@ -131,11 +149,25 @@ const SIZE_RANGE = {
   shorts: 'Shorts XS&ndash;5XL',
 };
 
-function productionWindow(slug) {
-  const p = productContent[slug]?.production;
-  if (!p) return null;
-  return `${p.from}&ndash;${p.to} business days`;
-}
+/* ── Turnaround ──────────────────────────────────────────────────────────────
+ *
+ * One window, for everything the site sells, confirmed by the owner on
+ * 2026-09-19: production takes 1 to 2 weeks and the clock starts when the
+ * customer approves the design, not when they order. The per-garment ladder
+ * the site used to print — jerseys 7–14 business days, uniform sets 10–16,
+ * reversibles 12–18, blanks 5–10 — described a scheduling model that does not
+ * exist; production is in Sialkot and it does not run at four different
+ * speeds. There is no rush or expedited service at any price, so nothing here
+ * offers one. A fixed date is still worth telling us: we work backward from it
+ * and say whether it is achievable.
+ *
+ * productContent[slug].production is deliberately not read any more. It is
+ * left in the data file untouched (removing 42 objects to change one sentence
+ * is a large diff for no gain), and scripts/check-build.mjs asserts no page
+ * prints a per-garment window.
+ */
+export const TURNAROUND_CHIP = '1&ndash;2 weeks';
+export const TURNAROUND_SENTENCE = '1 to 2 weeks after you approve the design';
 
 function sizeRanges(slug) {
   const tabs = productContent[slug]?.sizing?.tabs ?? ['adult'];
@@ -234,9 +266,8 @@ function priceCard(base, slug) {
 }
 
 function facts(slug) {
-  const window = productionWindow(slug);
   const items = [
-    window ? [I.clock, `<strong>${window}</strong> standard production &middot; rush available`] : null,
+    [I.clock, `<strong>${TURNAROUND_CHIP}</strong> production &middot; starts when you approve the design`],
     [I.proof, '<strong>Free digital proof</strong> &mdash; approve it before anything is produced'],
     [I.ruler, `<strong>${sizeRanges(slug)}</strong> &mdash; mix sizes freely in one order`],
     [I.truck, '<strong>Free shipping</strong> to every address in all 50 US states'],
@@ -314,7 +345,13 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
         </details>
 
         <div class="fbj-buy__trust">
-          <p class="fbj-buy__trust-title">Secure checkout &middot; protected content</p>
+          <p class="fbj-buy__trust-title">What you get, and how you pay</p>
+          <ul class="fbj-buy__trust-list">
+            <li><strong>Free design proof</strong> before anything is produced &mdash; unlimited revisions, no charge</li>
+            <li><strong>Free shipping</strong> to every address in all 50 US states</li>
+            <li><strong>Minimum ${MINIMUM_QTY} ${esc(unit)}</strong>, with the team discount starting at 12</li>
+            <li><strong>No online payment</strong> &mdash; pay cash on delivery, or by bank transfer after we invoice you</li>
+          </ul>
           <div class="fbj-buy__trust-row">
             ${badges}
           </div>
@@ -334,7 +371,6 @@ export function quickAnswers(slug, title) {
   const unit = unitWord(slug);
   const one = singularUnit(slug);
   const rows = tierRows(base, unit);
-  const window = productionWindow(slug)?.replace('&ndash;', '–');
   return [
     {
       // "How much do Blue Basketball Jersey cost?" is a sentence a template
@@ -353,15 +389,25 @@ export function quickAnswers(slug, title) {
       a: `${MINIMUM_QTY} pieces. Mixed sizes and spares all count toward it, `
         + 'and the team discount starts automatically at 12.',
     },
-    window ? {
+    {
       q: 'How long does production take?',
-      a: `${window} after you approve your proof, plus shipping. `
-        + 'Tell us your date and we will confirm the timing before you commit.',
-    } : null,
+      a: `${TURNAROUND_SENTENCE.charAt(0).toUpperCase()}${TURNAROUND_SENTENCE.slice(1)}, `
+        + 'plus free shipping on top. The clock starts at approval, not at the order, so the '
+        + 'fastest thing you can do is name one person to sign the proof off. '
+        + 'Tell us the date the kit is needed and we will work backward from it and say '
+        + 'plainly whether it is achievable.',
+    },
     {
       q: 'Is the design free?',
       a: 'Yes. We design it for free and send you a digital proof. '
         + 'Nothing is produced, and no payment is taken, until you approve it.',
+    },
+    {
+      q: 'How do we pay?',
+      a: 'There is no online payment on this site and no card is ever charged. '
+        + 'Choose cash on delivery and you pay the driver when the order arrives, or choose '
+        + 'bank transfer and we email you an invoice. No card or bank details are asked for '
+        + 'or stored here.',
     },
     {
       q: 'What does shipping cost?',
@@ -457,7 +503,7 @@ export function productHero(html, slug) {
         id: productId(old, slug),
         short: shortDescription(old),
         quoteForm: quoteWidget(old),
-        badges: trustBadges(old),
+        badges: dmcaBadge(old),
       })}
       </div>
     </div>

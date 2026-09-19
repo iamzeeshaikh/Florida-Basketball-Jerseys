@@ -1,0 +1,143 @@
+---
+// The page a buyer lands on the moment an order is accepted.
+//
+// It is noindex: the URL is reachable by anyone, it says nothing a search
+// result should ever show, and an indexed "thank you for your order" page is a
+// conversion-tracking mess. `follow` is kept so the links out of it still pass.
+//
+// The reference is NOT in the URL. It arrives in sessionStorage, written by
+// cart.js on the response from /api/order, which means the page cannot be
+// forged by editing a query string and a shared link shows nobody else's order
+// number. If it is missing — a refresh in a new tab, or somebody typing the
+// URL — the page says so plainly and points at the inbox copy rather than
+// rendering an empty box.
+//
+// It is also where the cart is emptied. cart.js clears it on success, and this
+// page clears it again on arrival: a back button into a cached /checkout/ is
+// the one path that can otherwise leave a paid order still sitting in the cart.
+import Shell from '../layouts/Shell.astro';
+import { makePage } from '../lib/newpage.js';
+import { MINIMUM_QTY } from '../lib/prices.js';
+
+const route = '/order-confirmed/';
+const page = makePage({
+  route,
+  title: 'Order Confirmed | Florida Basketball Jerseys',
+  description:
+    'Your order is with us. We send a free design proof, you approve it, production takes 1 to 2 weeks, and shipping within the United States is free.',
+  // The stylesheet comes from Shell's order-flow route list, which also covers
+  // /cart/ and /checkout/ — naming it here too would load it twice.
+});
+
+// makePage borrows /about/'s head, which is indexable. This page is not.
+page.head = page.head.replace(/<meta name=(["'])robots\1 content=(["'])[^"']*\2\s*\/?>/i, '')
+  .replace(/<title>/, '<meta name="robots" content="noindex,follow" />\n<title>');
+
+const STEPS = [
+  {
+    t: 'We email you a free design proof',
+    d: 'Reply to your confirmation email with your team colors, logo and roster and our design team builds the artwork. There is no charge for the design and no limit on revisions.',
+  },
+  {
+    t: 'You approve the design',
+    d: 'Nothing is cut or printed until you say yes. One named approver is the single biggest thing you can do to protect your own date.',
+  },
+  {
+    t: 'Production takes 1 to 2 weeks',
+    d: 'The clock starts when you approve the design, not when you placed the order.',
+  },
+  {
+    t: 'Free shipping anywhere in the United States',
+    d: 'Every order, every state, no threshold.',
+  },
+];
+---
+<Shell page={page}>
+  <section class="fbj-oc" id="order-confirmed">
+    <div class="fbj-oc__in">
+      <div class="fbj-oc__tick" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
+      </div>
+
+      <h1>Order confirmed</h1>
+      <p class="fbj-oc__lede">
+        Thank you — your order is with us and a confirmation is on its way to your inbox.
+        <strong>Nothing has been charged.</strong> This website takes no online payment at all:
+        you pay cash on delivery, or by bank transfer once we email you an invoice.
+      </p>
+
+      <div class="fbj-oc__ref" data-fbj-order role="status" aria-live="polite">
+        <span class="fbj-oc__ref-label">Order reference</span>
+        <span class="fbj-oc__ref-value" data-fbj-order-ref>Check your email</span>
+        <span class="fbj-oc__ref-meta" data-fbj-order-meta>
+          Your reference is in the confirmation email we just sent you. Quote it in anything
+          you send us about this order.
+        </span>
+      </div>
+
+      <h2>What happens next</h2>
+      <ol class="fbj-oc__steps">
+        {STEPS.map((s) => (
+          <li><strong>{s.t}.</strong> {s.d}</li>
+        ))}
+        <li data-fbj-pay-step>
+          <strong>You pay.</strong> Cash to the driver when the order arrives, or by bank transfer
+          against the invoice we email you. No card is charged at any point, and this site stores
+          no payment details.
+        </li>
+      </ol>
+
+      <p class="fbj-oc__note">
+        Every order is a minimum of {MINIMUM_QTY} pieces per product, and the per-piece price falls
+        as the run grows — 5% from 12 pieces, 10% from 24, 15% from 48, 20% from 100. Your emailed
+        confirmation shows the tier each line was charged at.
+      </p>
+
+      <div class="fbj-oc__actions">
+        <a class="is-primary" href="/product/">Keep shopping</a>
+        <a class="is-ghost" href="/contact/">Contact us about this order</a>
+        <a class="is-ghost" href="/how-it-works/">How it works</a>
+      </div>
+    </div>
+  </section>
+
+  <script is:inline>
+    (function () {
+      // cart.js wrote this on the response from /api/order.
+      var box = document.querySelector('[data-fbj-order]');
+      var ref = document.querySelector('[data-fbj-order-ref]');
+      var meta = document.querySelector('[data-fbj-order-meta]');
+      var payStep = document.querySelector('[data-fbj-pay-step]');
+      var order = null;
+      try { order = JSON.parse(sessionStorage.getItem('fbj_last_order') || 'null'); } catch (e) {}
+
+      // Belt and braces with cart.js: a back button into a cached /checkout/
+      // must not leave a placed order sitting in the cart.
+      try { localStorage.setItem('fbj_cart', '[]'); } catch (e) {}
+
+      if (!order || !order.reference) return;
+      if (ref) ref.textContent = order.reference;
+      if (meta) {
+        var bits = [];
+        if (typeof order.total === 'number') bits.push('Order total $' + order.total.toFixed(2));
+        if (order.payment) bits.push(order.payment);
+        meta.textContent = bits.length
+          ? bits.join(' · ') + '. We have emailed you a copy — quote this reference in anything you send us.'
+          : 'We have emailed you a copy — quote this reference in anything you send us.';
+      }
+      if (payStep && order.payment && /bank/i.test(order.payment)) {
+        payStep.innerHTML = '<strong>You pay by bank transfer.</strong> We email you an invoice with '
+          + 'the transfer details once your design is approved. No card is charged at any point, and '
+          + 'this site stores no payment details.';
+      } else if (payStep && order.payment) {
+        payStep.innerHTML = '<strong>You pay cash on delivery.</strong> Hand the amount to the driver '
+          + 'when the order arrives. No card is charged at any point, and this site stores no '
+          + 'payment details.';
+      }
+      if (box) box.setAttribute('data-has-reference', 'true');
+    })();
+  </script>
+</Shell>

@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { generate as generateOrderCatalog } from './gen-order-catalog.mjs';
 
 const DIST = 'dist';
 const pages = [];
@@ -25,7 +26,7 @@ const pages = [];
 })(DIST);
 
 const problems = [];
-const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0, noMinimum: 0, tierTables: 0 };
+const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0, noMinimum: 0, tierTables: 0, oldWindow: 0, deadWp: 0 };
 
 /* ── The $4.00 placeholder ───────────────────────────────────────────────────
  *
@@ -51,6 +52,45 @@ const TIERS = [
   { min: 10, off: 0 }, { min: 12, off: 0.05 }, { min: 24, off: 0.10 },
   { min: 48, off: 0.15 }, { min: 100, off: 0.20 },
 ];
+
+/* ── Turnaround: one window, and no rush offer ───────────────────────────────
+ *
+ * The owner settled this on 2026-09-19: production is 1 to 2 weeks after the
+ * customer approves the design, for everything the site sells, and there is no
+ * rush or expedited service at any price. Before that the site printed a
+ * per-garment ladder — jerseys 7–14 business days, uniform sets 10–16,
+ * reversibles 12–18, blanks 5–10, plus a per-quantity table running to 18–25 —
+ * in roughly 190 places across hand-written prose on 111 pages.
+ *
+ * Prose that long cannot be find-and-replaced: a blind swap produces "most
+ * jerseys run 1 to 2 weeks, uniform sets 10 to 16" and contradicts itself. It
+ * was rewritten passage by passage, which is exactly the kind of work that
+ * leaves one paragraph behind. These patterns are the denominator check.
+ */
+// The number alone is not evidence — "18–25 kg" is a youth size chart. Every
+// numeric pattern has to be followed by the unit that made it a promise.
+const DAYS = '\\s*(?:working\\s+|business\\s+)?days?\\b';
+const OLD_WINDOW = [
+  [new RegExp(`\\b7\\s*(?:to|[–—-])\\s*(?:10|14)${DAYS}`, 'i'), 'the old 7–10 / 7–14 window'],
+  [new RegExp(`\\b10\\s*(?:to|[–—-])\\s*(?:14|16)${DAYS}`, 'i'), 'the old 10–14 / 10–16 window'],
+  [new RegExp(`\\b12\\s*(?:to|[–—-])\\s*(?:16|18)${DAYS}`, 'i'), 'the old 12–16 / 12–18 window'],
+  [new RegExp(`\\b14\\s*(?:to|[–—-])\\s*18${DAYS}`, 'i'), 'the old 14–18 window'],
+  [new RegExp(`\\b18\\s*(?:to|[–—-])\\s*25${DAYS}`, 'i'), 'the old 18–25 window'],
+  [/\b(?:seven to fourteen|ten to sixteen|twelve to eighteen|five to ten)\s+(?:business\s+)?days?\b/i, 'a spelt-out old window'],
+  [/\brush\s+(?:order|orders|charge|fee|fees|service|production|processing|available)\b/i, 'a rush offer'],
+  [/\b(?:rush|expedited|expedite)\s+(?:is\s+)?available\b/i, 'a rush offer'],
+  [/\bexpedited?\b/i, '"expedited"'],
+  [/\bcompressed timeline\b/i, 'a compressed-timeline (rush by another name) offer'],
+];
+
+/* "business days" is still a true and useful unit for the claims SLA, the
+ * refund-processing window and the carrier's investigation. It is never again
+ * a unit of PRODUCTION. Rather than banning the phrase, every occurrence has
+ * to sit next to one of the things it legitimately measures. */
+const BUSINESS_DAYS_OK = /(respond|response|answer|answered|reply|replies|claim|refund|process|investigat|enquir|inquir|dispatch notification)/i;
+
+/** The single window, as the site now states it. */
+const TURNAROUND = /1\s*(?:to|[–—-])\s*2\s*weeks|1[–—-]<span>2<\/span>/i;
 
 for (const file of pages) {
   const html = fs.readFileSync(file, 'utf8');
@@ -104,7 +144,7 @@ for (const file of pages) {
   // The home page is the root of the trail, so it has no trail. Cart, checkout
   // and thank-you are steps in a flow rather than places in a hierarchy, and a
   // breadcrumb on them would describe a structure that does not exist.
-  const FLOW = ['/', '/cart/', '/checkout/', '/thank-you/', '/my-account/'];
+  const FLOW = ['/', '/cart/', '/checkout/', '/thank-you/', '/my-account/', '/order-confirmed/'];
   // The category pages shipped as WooCommerce shells with 137-204 words around
   // a product grid. These assertions are what stops that state returning.
   if (/^\/product-category\/(?!uncategorized)[^/]+\/$/.test(route)) {
@@ -142,6 +182,43 @@ for (const file of pages) {
   // The user asked for this word never to appear on the site.
   if (/configurator/i.test(html)) problems.push(`${route} — says "configurator"`);
 
+  /* Nothing may reference /wp-includes/{js,css}/dist/. Those directories were
+   * never mirrored and 404 on the live domain, which is why every page threw
+   * `ReferenceError: wp is not defined`. See dropMissingWordPressAssets(). */
+  // Only a real request counts. Some of those stylesheets were inlined during
+  // the migration and kept their `sourceURL` comment, which is a string in a
+  // <style> block, not a fetch.
+  if (/(?:src|href)=["'][^"']*\/wp-includes\/(?:js|css)\/dist\//.test(html)) {
+    stat.deadWp++;
+    if (problems.length < 24) problems.push(`${route} — still links a /wp-includes/*/dist/ asset that 404s`);
+  }
+
+  /* ── Turnaround and rush claims ──────────────────────────────────────────
+   * Read off the flattened text, because half of these lived inside table
+   * cells and <strong> tags where a pattern over raw HTML walks past them. */
+  for (const [re, what] of OLD_WINDOW) {
+    const at = flat.search(re);
+    if (at < 0) continue;
+    // Saying plainly that we do NOT sell a rush service is the point, not a
+    // breach of it. /terms-of-service/ carries exactly one such sentence.
+    if (/\b(?:no|not|never|cannot|do not|does not|don't)\b[^.]{0,40}$/i.test(flat.slice(Math.max(0, at - 60), at))) {
+      continue;
+    }
+    stat.oldWindow++;
+    if (problems.length < 24) {
+      problems.push(`${route} — ${what}: "${flat.slice(Math.max(0, at - 40), at + 70).trim()}"`);
+    }
+  }
+  for (const m of flat.matchAll(/business days/gi)) {
+    const around = flat.slice(Math.max(0, m.index - 150), m.index + 60);
+    if (!BUSINESS_DAYS_OK.test(around)) {
+      stat.oldWindow++;
+      if (problems.length < 24) {
+        problems.push(`${route} — production measured in business days: "${around.slice(-110).trim()}"`);
+      }
+    }
+  }
+
   /* ── The rebuilt product hero ─────────────────────────────────────────────
    *
    * A transform that silently does nothing looks exactly like a transform that
@@ -160,6 +237,44 @@ for (const file of pages) {
     if (!/value="10"/.test(html)) problems.push(`${route} — the quantity stepper does not start at 10`);
     if (!html.includes('id="fbj-qa-title"')) problems.push(`${route} — no Quick Answers block`);
     if (!html.includes('data-fbj-gallery')) problems.push(`${route} — no gallery`);
+
+    /* ── Honest trust content, not a card checkout that does not exist ──────
+     *
+     * The hero used to carry "SECURE CHECKOUT · PROTECTED CONTENT" over Visa,
+     * Mastercard, Apple Pay, G Pay and PayPal logos. None of those has ever
+     * worked on this store: WordPress had no gateway enabled, and the owner's
+     * decision is that there will not be one. The DMCA badge is real and
+     * stays. */
+    for (const fake of ['payments.png', 'payment-image', 'secure-icons']) {
+      if (html.includes(fake)) problems.push(`${route} — still shows the fake payment badge ${fake}`);
+    }
+    if (/secure checkout/i.test(flat)) problems.push(`${route} — claims a "secure checkout" it does not have`);
+    if (!html.includes('fbj-buy__trust-list')) problems.push(`${route} — the honest trust list is missing`);
+    if (!/dmca/i.test(html)) problems.push(`${route} — the DMCA badge was dropped; it is real and stays`);
+    if (!/no online payment/i.test(flat)) {
+      problems.push(`${route} — does not say how an order is paid for`);
+    }
+    // The one window, on the page that sells the garment.
+    if (!TURNAROUND.test(html)) problems.push(`${route} — does not state the 1–2 week turnaround`);
+
+    /* ── The six quick-info tiles ────────────────────────────────────────────
+     *
+     * Identical markup, different words, so anything that edits them by class
+     * name rewrites whichever one comes first. That is not hypothetical: the
+     * turnaround pass rewrote the Design Fee tile to say "1–2 Weeks, after
+     * approval" before this assertion caught it. Each tile is checked by the
+     * label it prints.
+     *
+     * "Minimum Order: None — 1 or 500 both fine" survived the 2026 MOQ-10 pass
+     * for the same reason the "no minimum" guard missed it: the claim is one
+     * word, and the guard looks for a phrase. */
+    const tile = (label) => html.match(new RegExp(
+      `<div class="fbj-pov-qi-label">${label}</div>\\s*<div class="fbj-pov-qi-val">([\\s\\S]*?)</div>`
+    ))?.[1]?.replace(/<[^>]+>/g, '').trim() ?? null;
+    for (const [label, want] of [['Production', '1–2'], ['Minimum Order', '10'], ['Design Fee', 'Free']]) {
+      const got = tile(label);
+      if (got !== want) problems.push(`${route} — the "${label}" tile reads ${got === null ? 'nothing' : `"${got}"`}, expected "${want}"`);
+    }
 
     const rows = [...html.matchAll(/<li[^>]*><span>([^<]+)<\/span><strong>\$([\d.]+)<\/strong>/g)]
       .map((m) => [m[1], m[2]]);
@@ -183,7 +298,8 @@ for (const file of pages) {
  * charges full price is the exact defect this guards.
  */
 for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product page'],
-                             ['public/assets/cart.js', 'the cart']]) {
+                             ['public/assets/cart.js', 'the cart'],
+                             ['api/_catalog.js', 'the order endpoint']]) {
   const src = fs.readFileSync(file, 'utf8');
   const got = [...src.matchAll(/\{ min: (\d+), max: (?:\d+|null), off: ([\d.]+) \}/g)]
     .map((m) => ({ min: Number(m[1]), off: Number(m[2]) }));
@@ -192,6 +308,83 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
   }
   if (!/MIN(?:IMUM)?_QTY\s*=\s*10|var MIN = 10/.test(src)) {
     problems.push(`${file} — ${label} does not floor the quantity at 10`);
+  }
+}
+
+/* ── The checkout is a real order form, not a dead end ───────────────────────
+ *
+ * /checkout/ used to end at "There are no payment methods available. Please
+ * contact us for help placing your order." — every Add to Cart on the site led
+ * there. The panel is re-hydrated client-side from assets/cart-templates.json,
+ * so the page's own HTML proves nothing; the template is what has to be right.
+ *
+ * The owner's decision is that there is no online gateway: cash on delivery or
+ * bank transfer against an emailed invoice. So the two things asserted here are
+ * that the choice exists, and that nothing on the page asks for a card.
+ */
+{
+  const templates = JSON.parse(fs.readFileSync(path.join(DIST, 'assets/cart-templates.json'), 'utf8'));
+  const checkout = templates.checkout ?? '';
+  const must = [
+    ['value="cod"', 'the cash-on-delivery option'],
+    ['value="bank-transfer"', 'the bank-transfer option'],
+    ['data-fbj-payment', 'the payment radio group'],
+    ['name="website"', 'the honeypot'],
+    ['name="needed_by"', 'the needed-by date'],
+    ['name="notes"', 'the order note field'],
+    ['fbj-pay-note', 'the statement of how an order is paid for'],
+  ];
+  for (const [needle, what] of must) {
+    if (!checkout.includes(needle)) problems.push(`checkout template — ${what} is missing`);
+  }
+  if (/There are no payment methods available/i.test(checkout)) {
+    problems.push('checkout template — still shows WooCommerce\'s "no payment methods available" dead end');
+  }
+  // Nothing here may ask for a payment credential. There is no gateway and no
+  // PCI scope, and a card field on a page that cannot process one is a trap.
+  for (const forbidden of [/card[-_ ]?number/i, /\bcvv\b/i, /\bcvc\b/i, /expiry|exp[-_ ]?date/i,
+                           /autocomplete="[^"]*cc-/i, /\bsort[-_ ]?code\b/i, /\biban\b/i]) {
+    if (forbidden.test(checkout)) {
+      problems.push(`checkout template — asks for a payment credential (${forbidden})`);
+    }
+  }
+  // Free shipping is quoted for the United States only. A 251-country list
+  // offered a buyer in Portugal free delivery the store cannot honour.
+  /* Cash on delivery means a driver has to reach the buyer, so the phone is
+   * required and api/order.js rejects a blank one — a field still labelled
+   * "(optional)" would be a trap. */
+  if (/aria-label="Phone \(optional\)"|>Phone \(optional\)</.test(checkout)) {
+    problems.push('checkout template — phone is still labelled optional, but the order endpoint requires it');
+  }
+  /* "Select a state" shipped `disabled`, so browsers selected the first
+   * ENABLED option instead and every untouched checkout shipped to Alabama. */
+  if (/<option value="" data-alternate-values="\[Select a state\]" disabled/.test(checkout)) {
+    problems.push('checkout template — the state placeholder is disabled, so the form silently defaults to Alabama');
+  }
+
+  const countries = [...checkout.matchAll(/<select[^>]*id="shipping-country"[\s\S]*?<\/select>/g)]
+    .flatMap((m) => [...m[0].matchAll(/<option value="([A-Z]{2})"/g)].map((o) => o[1]));
+  if (countries.length !== 1 || countries[0] !== 'US') {
+    problems.push(`checkout template — country list offers ${countries.length} countries, expected the United States only`);
+  }
+
+  // Whatever the client posts, the server re-prices from its own copy. That
+  // copy is generated, so it can go stale silently; regenerate and compare.
+  const committed = fs.readFileSync('api/_catalog.js', 'utf8');
+  if (committed !== generateOrderCatalog()) {
+    problems.push('api/_catalog.js is stale — run `node scripts/gen-order-catalog.mjs` '
+      + '(prices.json or catalogue.json changed and the order endpoint would invoice the old figures)');
+  }
+
+  // The page a buyer lands on after ordering must never be indexable.
+  const confirmed = path.join(DIST, 'order-confirmed', 'index.html');
+  if (!fs.existsSync(confirmed)) problems.push('/order-confirmed/ — the page was not built');
+  else {
+    const h = fs.readFileSync(confirmed, 'utf8');
+    if (!/<meta name="robots" content="noindex/i.test(h)) {
+      problems.push('/order-confirmed/ — is indexable; it must be noindex');
+    }
+    if (!h.includes('data-fbj-order-ref')) problems.push('/order-confirmed/ — shows no order reference');
   }
 }
 

@@ -4,17 +4,50 @@
  * WooCommerce kept the cart in a PHP session and rendered /cart/ and /checkout/
  * from the Store API. Neither exists on a static host, so the cart lives in
  * localStorage and the panels are re-rendered from the markup captured off the
- * live site (assets/cart-templates.json). What a visitor sees and can do is
- * unchanged: add to cart from a product page or a product grid, change
- * quantities, remove lines, open the coupon panel, proceed to checkout, and
- * meet the same "There are no payment methods available" state the live store
- * shows -- this store has no payment gateway enabled.
+ * live site (assets/cart-templates.json): add to cart from a product page or a
+ * product grid, change quantities, remove lines, open the coupon panel, go to
+ * checkout.
+ *
+ * ── The checkout used to be a dead end ──────────────────────────────────────
+ * The captured markup ended at "There are no payment methods available. Please
+ * contact us for help placing your order.", because the live WordPress store
+ * had no gateway enabled. Every Add to Cart button on the site led there.
+ *
+ * The owner's decision is that there is no online gateway and never will be:
+ * an order is placed here and paid afterwards, in cash on delivery or by bank
+ * transfer against an invoice we email. So "Place Order" now posts the cart to
+ * /api/order, which re-prices every line server-side, emails the order and the
+ * buyer's confirmation, and hands back a reference. No card field exists
+ * anywhere in this file, and none ever should.
  */
 (function () {
   'use strict';
 
   var KEY = 'fbj_cart';
+  var REF_KEY = 'fbj_last_order';
   var money = function (n) { return '$' + n.toFixed(2); };
+
+  /* ── GA4 ─────────────────────────────────────────────────────────────────
+   *
+   * /ga4-events.js handles the site's link and form events, but it has no way
+   * to know what a cart is worth: it reads attributes off the element that was
+   * clicked. The three ecommerce events carry a value, so they are sent from
+   * here, where the number is already computed, using GA4's own recommended
+   * names -- add_to_cart, begin_checkout and purchase.
+   */
+  function ga(name, params) {
+    try {
+      if (typeof window.gtag === 'function') window.gtag('event', name, params);
+    } catch (e) {}
+  }
+  function gaItems(ls) {
+    return ls.map(function (l) {
+      return {
+        item_id: l.p.sku || String(l.p.id), item_name: l.p.name,
+        price: l.each, quantity: l.qty, currency: 'USD'
+      };
+    });
+  }
 
   /* ── Quantity tiers ─────────────────────────────────────────────────────
    *
@@ -56,11 +89,49 @@
   function write(items) {
     try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {}
   }
-  function add(id, qty) {
+  function add(id, qty, from) {
     var items = read();
     var hit = items.filter(function (i) { return i.id === id; })[0];
     if (hit) hit.qty += qty; else items.push({ id: id, qty: Math.max(MIN_QTY, qty) });
     write(items);
+    reportAdd(id, Math.max(MIN_QTY, qty), from);
+  }
+
+  /* The catalogue is only fetched on /cart/ and /checkout/, so on a product
+   * page or a listing the name and price for the GA4 event have to come from
+   * the page itself. The rebuilt product hero states the list price on its
+   * root; a Blocks grid tile carries data-price; a classic archive tile prints
+   * the amount in WooCommerce's own span. If none of them is there the event
+   * still goes, without a value -- a missing number is better than a wrong one.
+   */
+  function reportAdd(id, qty, from) {
+    var name = '', base = 0;
+    var hero = document.querySelector('.fbj-ph[data-price]');
+    var tile = from && from.closest ? from.closest('li, .product, .fbj-ph') : null;
+    if (from && from.getAttribute && from.getAttribute('data-price')) {
+      base = parseFloat(from.getAttribute('data-price'));
+    } else if (tile && tile.getAttribute('data-price')) {
+      base = parseFloat(tile.getAttribute('data-price'));
+    } else if (tile) {
+      var amt = tile.querySelector('.woocommerce-Price-amount');
+      if (amt) base = parseFloat((amt.textContent || '').replace(/[^\d.]/g, ''));
+    }
+    if (!base && hero) base = parseFloat(hero.getAttribute('data-price'));
+
+    var h1 = tile && tile.querySelector('.woocommerce-loop-product__title');
+    if (h1) name = (h1.textContent || '').trim();
+    if (!name) {
+      var title = document.querySelector('.fbj-buy__title');
+      if (title) name = (title.textContent || '').trim();
+    }
+
+    var each = base ? tierPrice(base, qty) : 0;
+    var params = { currency: 'USD', items: [{ item_id: String(id), item_name: name, quantity: qty }] };
+    if (each) {
+      params.value = Math.round(each * 100 * qty) / 100;
+      params.items[0].price = each;
+    }
+    ga('add_to_cart', params);
   }
 
   var catalogue = null, templates = null;
@@ -108,7 +179,7 @@
       var id = idFromHref(a.getAttribute('href'));
       if (!id) return;
       e.preventDefault();
-      add(id, Math.max(MIN_QTY, parseInt(a.getAttribute('data-quantity') || '0', 10) || MIN_QTY));
+      add(id, Math.max(MIN_QTY, parseInt(a.getAttribute('data-quantity') || '0', 10) || MIN_QTY), a);
       if (a.classList.contains('ajax_add_to_cart') || a.classList.contains('add_to_cart_button')) {
         a.classList.add('added');
         if (!a.nextElementSibling || !a.nextElementSibling.classList.contains('added_to_cart')) {
@@ -167,8 +238,29 @@
     });
     setText(panel, '.wc-block-components-totals-footer-item .wc-block-components-formatted-money-amount',
             money(total()));
+    announce(panel, ls);
     host.parentNode.replaceChild(panel, host);
     bindCart(panel);
+  }
+
+  /* Quantity changes repaint the panel silently, so a screen reader following
+   * a plus button hears nothing change. One polite live region per panel says
+   * what the cart now holds and what it now costs. */
+  function announce(panel, ls) {
+    var pieces = ls.reduce(function (s, l) { return s + l.qty; }, 0);
+    var live = panel.querySelector('[data-fbj-live]');
+    if (!live) {
+      live = document.createElement('p');
+      live.setAttribute('data-fbj-live', '');
+      live.className = 'fbj-cart-live';
+      live.setAttribute('role', 'status');
+      live.setAttribute('aria-live', 'polite');
+      panel.insertBefore(live, panel.firstChild);
+    }
+    live.textContent = ls.length
+      ? pieces + (pieces === 1 ? ' piece' : ' pieces') + ' across ' + ls.length
+        + (ls.length === 1 ? ' product' : ' products') + '. Order total ' + money(total()) + '.'
+      : 'Your cart is empty.';
   }
 
   function setText(root, sel, text) {
@@ -343,8 +435,10 @@
     setText(panel, '.wc-block-components-checkout-order-summary__title-price', t);
     setText(panel, '.wp-block-woocommerce-checkout-order-summary-subtotal-block .wc-block-components-totals-item__value', t);
     setText(panel, '.wc-block-components-totals-footer-item .wc-block-components-formatted-money-amount', t);
+    announce(panel, ls);
     host.parentNode.replaceChild(panel, host);
     bindCheckout(panel);
+    ga('begin_checkout', { currency: 'USD', value: total(), items: gaItems(ls) });
   }
 
   function fillSummaryItem(item, l) {
@@ -366,27 +460,184 @@
   }
 
   function bindCheckout(panel) {
+    var form = panel.querySelector('form.wc-block-checkout__form');
+    // ga4-events.js fires lead_form_submit on every non-search form submit.
+    // This form reports its own purchase event with a value, so it opts out
+    // rather than counting the same order twice under two names.
+    if (form) form.setAttribute('data-ga-skip', '');
+
+    // The order note field only exists once somebody asks for it, exactly as
+    // WooCommerce's checkbox promises.
+    var noteToggle = panel.querySelector('#checkbox-control-1');
+    var noteField = panel.querySelector('[data-fbj-note]');
+    if (noteToggle && noteField) {
+      noteToggle.addEventListener('change', function () {
+        noteField.hidden = !noteToggle.checked;
+        if (noteToggle.checked) noteField.querySelector('textarea').focus();
+      });
+    }
+
+    // Woo paints the selected radio with a class rather than with :checked.
+    panel.addEventListener('change', function (e) {
+      var radio = e.target.closest && e.target.closest('[data-fbj-payment]');
+      if (!radio) return;
+      [].slice.call(panel.querySelectorAll('[data-fbj-payment]')).forEach(function (r) {
+        var label = r.closest('label');
+        if (!label) return;
+        label.classList.toggle('wc-block-components-radio-control__option-checked', r.checked);
+        label.classList.toggle(
+          'wc-block-components-radio-control__option--checked-option-highlighted', r.checked);
+      });
+    });
+
     panel.addEventListener('click', function (e) {
       var coupon = e.target.closest && e.target.closest('.wc-block-components-panel__button');
       if (coupon) return togglePanel(coupon);
       var place = e.target.closest && e.target.closest('.wc-block-components-checkout-place-order-button');
-      if (place) {
-        // no payment gateway is enabled on this store, exactly as on the live
-        // site: the order cannot be submitted
-        e.preventDefault();
-        var notices = panel.querySelector('.wc-block-components-notices');
-        if (notices) {
-          notices.innerHTML =
-            '<div class="wc-block-components-notice-banner is-error" role="alert">' +
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">' +
-            '<path d="M12 3.2c-4.8 0-8.8 3.9-8.8 8.8 0 4.8 3.9 8.8 8.8 8.8 4.8 0 8.8-3.9 8.8-8.8 0-4.8-4-8.8-8.8-8.8zm0 16c-4 0-7.2-3.3-7.2-7.2C4.8 8 8 4.8 12 4.8s7.2 3.3 7.2 7.2c0 4-3.2 7.2-7.2 7.2zM11 17h2v-2h-2v2zm0-4h2V7h-2v6z"></path></svg>' +
-            '<div class="wc-block-components-notice-banner__content">' +
-            'There are no payment methods available. Please contact us for help placing your order.' +
-            '</div></div>';
-          notices.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }
+      if (place) { e.preventDefault(); placeOrder(panel, place); }
     });
+    // Enter inside a field is a submit, and a submit here means "place it".
+    if (form) form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      placeOrder(panel, panel.querySelector('.wc-block-components-checkout-place-order-button'));
+    });
+  }
+
+  function notice(panel, kind, message) {
+    var notices = panel.querySelector('.wc-block-checkout__actions .wc-block-components-notices')
+      || panel.querySelector('.wc-block-components-notices');
+    if (!notices) return;
+    notices.innerHTML =
+      '<div class="wc-block-components-notice-banner is-' + kind + '" role="alert">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">' +
+      '<path d="M12 3.2c-4.8 0-8.8 3.9-8.8 8.8 0 4.8 3.9 8.8 8.8 8.8 4.8 0 8.8-3.9 8.8-8.8 0-4.8-4-8.8-8.8-8.8zm0 16c-4 0-7.2-3.3-7.2-7.2C4.8 8 8 4.8 12 4.8s7.2 3.3 7.2 7.2c0 4-3.2 7.2-7.2 7.2zM11 17h2v-2h-2v2zm0-4h2V7h-2v6z"></path></svg>' +
+      '<div class="wc-block-components-notice-banner__content">' + escapeHtml(message) + '</div></div>';
+    notices.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function val(panel, sel) {
+    var el = panel.querySelector(sel);
+    return el ? (el.value || '').trim() : '';
+  }
+
+  /* ── Placing the order ──────────────────────────────────────────────────
+   *
+   * Everything checked here is checked again by api/order.js, which re-prices
+   * the whole cart from its own copy of the catalogue and ignores the total
+   * this function posts. The pass below exists so that a missing ZIP code is a
+   * message under the button rather than a round trip.
+   */
+  function placeOrder(panel, button) {
+    var ls = lines();
+    if (!ls.length) { location.replace('/cart/'); return; }
+
+    var required = [
+      ['#email', 'Please enter your email address — your design proof goes to it.'],
+      ['#shipping-first_name', 'Please enter your first name.'],
+      ['#shipping-last_name', 'Please enter your last name.'],
+      ['#shipping-address_1', 'Please enter the street address we should ship to.'],
+      ['#shipping-city', 'Please enter your city.'],
+      ['#shipping-state', 'Please choose your state.'],
+      ['#shipping-postcode', 'Please enter your ZIP code.'],
+      ['#shipping-phone', 'Please enter a phone number — the driver needs it for delivery.']
+    ];
+    for (var i = 0; i < required.length; i++) {
+      var field = panel.querySelector(required[i][0]);
+      if (!field) continue;
+      if (!val(panel, required[i][0])) {
+        field.setAttribute('aria-invalid', 'true');
+        field.focus();
+        return notice(panel, 'error', required[i][1]);
+      }
+      field.setAttribute('aria-invalid', 'false');
+    }
+    var email = val(panel, '#email');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      panel.querySelector('#email').focus();
+      return notice(panel, 'error', 'That email address does not look right — your design proof goes to it.');
+    }
+
+    // Belt and braces: the cart already floors every line, but a quantity this
+    // store cannot produce must never reach the server.
+    for (var j = 0; j < ls.length; j++) {
+      if (ls[j].qty < MIN_QTY) {
+        return notice(panel, 'error', 'The minimum is ' + MIN_QTY
+          + ' pieces per product. Please raise the quantity on ' + ls[j].p.name + '.');
+      }
+    }
+
+    var chosen = panel.querySelector('[data-fbj-payment]:checked');
+    if (!chosen) return notice(panel, 'error', 'Please choose how you would like to pay.');
+
+    var fd = new FormData();
+    fd.append('items', JSON.stringify(ls.map(function (l) {
+      return { slug: l.p.slug, qty: l.qty };
+    })));
+    fd.append('client_total', total().toFixed(2));
+    fd.append('name', (val(panel, '#shipping-first_name') + ' ' + val(panel, '#shipping-last_name')).trim());
+    fd.append('email', email);
+    fd.append('phone', val(panel, '#shipping-phone'));
+    fd.append('address_1', val(panel, '#shipping-address_1'));
+    fd.append('address_2', val(panel, '#shipping-address_2'));
+    fd.append('city', val(panel, '#shipping-city'));
+    fd.append('state', val(panel, '#shipping-state'));
+    fd.append('postcode', val(panel, '#shipping-postcode'));
+    fd.append('country', val(panel, '#shipping-country') || 'US');
+    fd.append('payment_method', chosen.value);
+    fd.append('needed_by', val(panel, '#fbj-needed-by'));
+    fd.append('notes', val(panel, '#fbj-order-note'));
+    fd.append('website', val(panel, '#fbj-website'));
+    fd.append('page_url', location.href);
+    var file = panel.querySelector('#fbj-artwork');
+    if (file && file.files && file.files[0]) {
+      if (file.files[0].size > 8 * 1024 * 1024) {
+        return notice(panel, 'error', 'That artwork file is over 8 MB. Place the order without it and email the file to us — we will attach it.');
+      }
+      fd.append('artwork', file.files[0]);
+    }
+
+    var label = button && button.querySelector('.wc-block-components-checkout-place-order-button__text');
+    var was = label ? label.textContent : '';
+    if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+    if (label) label.textContent = 'Placing your order…';
+
+    var value = total();
+    var items = gaItems(ls);
+
+    fetch('/api/order', { method: 'POST', body: fd })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; })
+          .then(function (j) { return { ok: r.ok, body: j }; });
+      })
+      .then(function (r) {
+        if (!r.ok || !r.body || !r.body.success) {
+          throw new Error((r.body && r.body.message)
+            || 'We could not place your order just now. Please call us or send it by WhatsApp and we will take it down.');
+        }
+        ga('purchase', {
+          transaction_id: r.body.reference,
+          currency: r.body.currency || 'USD',
+          value: typeof r.body.total === 'number' ? r.body.total : value,
+          shipping: 0,
+          tax: 0,
+          items: items
+        });
+        try {
+          sessionStorage.setItem(REF_KEY, JSON.stringify({
+            reference: r.body.reference,
+            total: r.body.total,
+            payment: r.body.payment,
+            at: Date.now()
+          }));
+        } catch (e) {}
+        write([]);
+        location.href = '/order-confirmed/';
+      })
+      .catch(function (err) {
+        if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
+        if (label) label.textContent = was;
+        notice(panel, 'error', err.message);
+      });
   }
 
   // ------------------------------------------------------------------- boot

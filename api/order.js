@@ -1,0 +1,343 @@
+/*
+ * Placing an order.
+ *
+ * ── What was wrong ───────────────────────────────────────────────────────────
+ * The migration replayed WooCommerce's checkout as a static snapshot, and the
+ * live store had no payment gateway enabled, so /checkout/ ended at "There are
+ * no payment methods available." Every Add to Cart on 42 product pages led to
+ * that sentence. The cart worked, the tier pricing worked, and then nothing
+ * happened.
+ *
+ * ── What this is ─────────────────────────────────────────────────────────────
+ * The owner's decision, the same one taken on texasfootballuniforms.com: no
+ * online payment gateway at all. An order is placed here and paid afterwards,
+ * either cash to the driver on delivery or by bank transfer against an invoice
+ * we email. **Nothing on this site ever asks for or stores a card number, a
+ * bank account or any other payment credential**, which is also why this
+ * endpoint is a form handler and not a payment integration.
+ *
+ * ── The one rule that matters ────────────────────────────────────────────────
+ * Every price is recomputed here from api/_catalog.js. The browser posts what
+ * it thinks the total is, and that figure is used for exactly one thing: a log
+ * line when it disagrees with ours. A store that invoices the number the page
+ * sent it is a store anyone can buy from at any price.
+ */
+import { parseMultipart, transport, fromHeader, recipients, isEmail, render, esc } from './_mail.js';
+import { MINIMUM_QTY, CURRENCY, PRODUCTS, tierFor, tierPrice } from './_catalog.js';
+
+export const config = { api: { bodyParser: false } };
+
+const SITE = 'https://floridabasketballjerseys.com';
+
+// Spelt out rather than a boolean so the order email, the confirmation email
+// and the buyer's own screen all say the same words.
+const PAYMENT_METHODS = {
+  cod: {
+    label: 'Cash on delivery',
+    detail: 'Pay the driver when the order arrives.',
+  },
+  'bank-transfer': {
+    label: 'Bank transfer',
+    detail: 'We email you an invoice with the payment details.',
+  },
+};
+
+const money = (n) => `$${n.toFixed(2)}`;
+
+/** FBJ-260919-4QK2 — short enough to read down a phone, unique enough to find. */
+function reference(now = new Date()) {
+  const yy = String(now.getUTCFullYear()).slice(2);
+  const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(now.getUTCDate()).padStart(2, '0');
+  // No I, O, 0 or 1: the reference gets read aloud and written down.
+  const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let tail = '';
+  for (let i = 0; i < 4; i += 1) {
+    tail += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  }
+  return `FBJ-${yy}${mm}${dd}-${tail}`;
+}
+
+/**
+ * Turn whatever the browser posted into priced lines, or explain why not.
+ *
+ * The client posts `items` as JSON — `[{"slug":"...","qty":48}]`. Only the slug
+ * and the quantity are read; the name, the unit price and the tier are all
+ * looked up here.
+ */
+function priceOrder(raw) {
+  let items;
+  try {
+    items = JSON.parse(raw || '[]');
+  } catch {
+    return { error: 'Your cart could not be read. Please go back to the cart and try again.' };
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    return { error: 'Your cart is empty.' };
+  }
+  if (items.length > 50) {
+    return { error: 'That is more lines than we can take in one order. Please contact us.' };
+  }
+
+  const lines = [];
+  for (const item of items) {
+    const slug = String(item?.slug || '').trim();
+    const product = PRODUCTS[slug];
+    if (!product) return { error: 'One of the items in your cart is no longer available.' };
+
+    const qty = Math.floor(Number(item?.qty));
+    if (!Number.isFinite(qty) || qty < MINIMUM_QTY) {
+      return { error: `The minimum order is ${MINIMUM_QTY} pieces per item. Please raise the quantity on ${product.name}.` };
+    }
+    if (qty > 9999) {
+      return { error: `That is a larger run than this form can take. Please contact us about ${product.name}.` };
+    }
+
+    const tier = tierFor(qty);
+    const unit = tierPrice(product.price, qty);
+    lines.push({
+      slug,
+      name: product.name,
+      url: `${SITE}${product.url}`,
+      qty,
+      base: product.price,
+      unit,
+      off: tier.off,
+      total: Math.round(unit * 100 * qty) / 100,
+    });
+  }
+
+  const subtotal = Math.round(lines.reduce((s, l) => s + l.total * 100, 0)) / 100;
+  // Free US shipping is the only shipping this site offers, so the total is the
+  // subtotal. It is written out anyway: a shipping line that silently is not
+  // there is how a "free shipping" promise turns into a surprise later.
+  return { lines, subtotal, shipping: 0, total: subtotal };
+}
+
+const REQUIRED = [
+  ['name', 'your name'],
+  ['email', 'your email address'],
+  ['phone', 'a phone number'],
+  ['address_1', 'a street address'],
+  ['city', 'a city'],
+  ['state', 'a state'],
+  ['postcode', 'a ZIP code'],
+];
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ success: false, message: 'An error occurred.' });
+  }
+
+  let parsed;
+  try {
+    parsed = await parseMultipart(req);
+  } catch {
+    return res.status(400).json({ success: false, message: 'An error occurred.' });
+  }
+  const { fields, files } = parsed;
+
+  // The honeypot, as on api/quote.js: a bot that fills it gets a success it can
+  // learn nothing from.
+  if (fields.website) {
+    return res.status(200).json({ success: true, reference: reference(), message: 'Order received.' });
+  }
+
+  const get = (k) => String(fields[k] ?? '').trim();
+
+  const priced = priceOrder(fields.items);
+  if (priced.error) return res.status(400).json({ success: false, message: priced.error });
+
+  for (const [key, what] of REQUIRED) {
+    if (!get(key)) return res.status(400).json({ success: false, message: `Please enter ${what}.` });
+  }
+  if (!isEmail(get('email'))) {
+    return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+  }
+
+  const method = PAYMENT_METHODS[get('payment_method')];
+  if (!method) {
+    return res.status(400).json({ success: false, message: 'Please choose how you would like to pay.' });
+  }
+
+  // The form offers the United States only, because free shipping is quoted for
+  // the United States only. A post from anywhere else is either a stale page or
+  // somebody bypassing the form.
+  const country = get('country') || 'US';
+  if (country !== 'US') {
+    return res.status(400).json({ success: false, message: 'We ship within the United States only. Please contact us for anywhere else.' });
+  }
+
+  // Not trusted, only compared. If these ever disagree the page and the invoice
+  // were telling a customer two different numbers, and that needs to be visible.
+  const clientTotal = Number(fields.client_total);
+  if (Number.isFinite(clientTotal) && Math.abs(clientTotal - priced.total) >= 0.01) {
+    console.error(`order: client total ${clientTotal.toFixed(2)} != server total ${priced.total.toFixed(2)} — using the server's`);
+  }
+
+  const ref = reference();
+  const name = get('name');
+  const email = get('email');
+  const address = [
+    get('address_1'),
+    get('address_2'),
+    `${get('city')}, ${get('state')} ${get('postcode')}`,
+    'United States',
+  ].filter(Boolean).join('\n');
+
+  const lineText = priced.lines.map((l) =>
+    `${l.qty} × ${l.name} @ ${money(l.unit)} each`
+    + (l.off ? ` (${Math.round(l.off * 100)}% team discount, list ${money(l.base)})` : ' (list price)')
+    + ` = ${money(l.total)}`).join('\n');
+
+  const rows = [
+    ['Order reference', ref],
+    ['Order total', `${money(priced.total)} ${CURRENCY}`],
+    ['Payment', `${method.label} — ${method.detail}`],
+    ['Items', lineText],
+    ['Subtotal', money(priced.subtotal)],
+    ['Shipping', 'Free (United States)'],
+    ['Total', money(priced.total)],
+    ['Name', name],
+    ['Email', email],
+    ['Phone', get('phone')],
+    ['Team / Organization', get('team')],
+    ['Shipping address', address],
+    ['Needed by', get('needed_by')],
+    ['Order notes', get('notes')],
+    ['Artwork', files.length ? files.map((f) => f.filename).join(', ') : 'None attached'],
+    ['Placed from', get('page_url') || `${SITE}/checkout/`],
+  ];
+
+  const subject = `New order ${ref} — ${money(priced.total)} — Florida Basketball Jerseys`;
+  const mail = transport();
+
+  try {
+    await mail.sendMail({
+      from: fromHeader(),
+      to: recipients('ORDER_TO'),
+      replyTo: `${name} <${email}>`,
+      subject,
+      ...render(subject, rows),
+      attachments: files.map((f) => ({ filename: f.filename, content: f.content, contentType: f.contentType })),
+    });
+  } catch (err) {
+    console.error('order mail failed:', err && err.message);
+    return res.status(500).json({ success: false, message: 'We could not place your order just now. Please call us or send it by WhatsApp and we will take it down.' });
+  }
+
+  // The buyer's copy. It is sent after the order is safely with us, and a
+  // failure here is logged rather than returned: the order exists either way,
+  // and telling somebody their order failed when it did not is the worse error.
+  try {
+    await mail.sendMail({
+      from: fromHeader(),
+      to: `${name} <${email}>`,
+      subject: `Your order ${ref} — Florida Basketball Jerseys`,
+      text: buyerText({ ref, name, method, priced, address, lineText }),
+      html: buyerHtml({ ref, name, method, priced, address }),
+    });
+  } catch (err) {
+    console.error('order confirmation to buyer failed:', err && err.message);
+  }
+
+  return res.status(200).json({
+    success: true,
+    reference: ref,
+    total: priced.total,
+    currency: CURRENCY,
+    payment: method.label,
+    message: 'Order received.',
+  });
+}
+
+/* ── What happens next ───────────────────────────────────────────────────────
+ *
+ * Said in the same order and the same words as /order-confirmed/ and the
+ * checkout page, because a buyer who has just handed over an address and been
+ * told nothing is charged yet needs the next five steps to be identical
+ * wherever they read them.
+ */
+const NEXT_STEPS = [
+  'We email you a free design proof — no charge, and nothing is produced until you are happy with it.',
+  'You approve the design.',
+  'Production takes 1 to 2 weeks after you approve the design.',
+  'Free shipping to any address in the United States.',
+];
+
+function paymentStep(method) {
+  return method.label === 'Cash on delivery'
+    ? 'You pay cash to the driver when the order arrives. Nothing is charged before then.'
+    : 'We email you an invoice with the bank transfer details. Nothing is charged to a card at any point.';
+}
+
+function buyerText({ ref, name, method, priced, address, lineText }) {
+  return `Hi ${name},
+
+Thank you — we have your order.
+
+Order reference: ${ref}
+Order total: ${money(priced.total)} ${CURRENCY}
+Payment: ${method.label} — ${method.detail}
+
+${lineText}
+
+Subtotal: ${money(priced.subtotal)}
+Shipping: Free (United States)
+Total: ${money(priced.total)}
+
+Shipping to:
+${address}
+
+What happens next
+${NEXT_STEPS.map((s, i) => `${i + 1}. ${s}`).join('\n')}
+${NEXT_STEPS.length + 1}. ${paymentStep(method)}
+
+Nothing has been charged and this website never takes a card payment.
+
+Reply to this email with your team colors, logo and roster and we will start the
+proof straight away. Quote ${ref} in anything you send us.
+
+Florida Basketball Jerseys
+${SITE}
+`;
+}
+
+function buyerHtml({ ref, name, method, priced, address }) {
+  const lines = priced.lines.map((l) =>
+    `<tr><td style="padding:6px 12px 6px 0">${esc(l.name)}</td>` +
+    `<td style="padding:6px 12px 6px 0;text-align:right">${l.qty}</td>` +
+    `<td style="padding:6px 12px 6px 0;text-align:right">${money(l.unit)}</td>` +
+    `<td style="padding:6px 0;text-align:right">${money(l.total)}</td></tr>`).join('');
+  const steps = NEXT_STEPS.concat(paymentStep(method))
+    .map((s) => `<li style="margin:0 0 6px">${esc(s)}</li>`).join('');
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1A2B3C">
+<p>Hi ${esc(name)},</p>
+<p>Thank you — we have your order.</p>
+<p style="font-size:18px;margin:0 0 4px"><strong>Order reference: ${esc(ref)}</strong></p>
+<p style="margin:0 0 16px">Payment: <strong>${esc(method.label)}</strong> — ${esc(method.detail)}</p>
+<table style="border-collapse:collapse;font-size:14px">
+<thead><tr>
+<th style="text-align:left;padding:0 12px 6px 0;border-bottom:1px solid #DDE3EA">Item</th>
+<th style="text-align:right;padding:0 12px 6px 0;border-bottom:1px solid #DDE3EA">Qty</th>
+<th style="text-align:right;padding:0 12px 6px 0;border-bottom:1px solid #DDE3EA">Each</th>
+<th style="text-align:right;padding:0 0 6px;border-bottom:1px solid #DDE3EA">Total</th>
+</tr></thead>
+<tbody>${lines}</tbody>
+<tfoot>
+<tr><td colspan="3" style="padding:8px 12px 0 0;text-align:right">Subtotal</td><td style="padding:8px 0 0;text-align:right">${money(priced.subtotal)}</td></tr>
+<tr><td colspan="3" style="padding:2px 12px 0 0;text-align:right">Shipping</td><td style="padding:2px 0 0;text-align:right">Free</td></tr>
+<tr><td colspan="3" style="padding:2px 12px 0 0;text-align:right"><strong>Total</strong></td><td style="padding:2px 0 0;text-align:right"><strong>${money(priced.total)}</strong></td></tr>
+</tfoot>
+</table>
+<p style="margin:16px 0 4px"><strong>Shipping to</strong></p>
+<p style="margin:0 0 16px">${esc(address).replace(/\n/g, '<br>')}</p>
+<p style="margin:0 0 4px"><strong>What happens next</strong></p>
+<ol style="margin:0 0 16px;padding-left:20px">${steps}</ol>
+<p>Nothing has been charged, and this website never takes a card payment.</p>
+<p>Reply to this email with your team colors, logo and roster and we will start the proof
+straight away. Quote <strong>${esc(ref)}</strong> in anything you send us.</p>
+<p style="color:#46586B">Florida Basketball Jerseys<br><a href="${SITE}">${SITE}</a></p>
+</div>`;
+}
