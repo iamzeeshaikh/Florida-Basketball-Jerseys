@@ -67,6 +67,25 @@ export function blockEnd(html) {
  * above them. That showed up as nine audience cards on a page meant to have
  * four, and fourteen fabric buttons on a page meant to have three.
  */
+/**
+ * Rewrite one quick-info tile, located by the label it prints.
+ *
+ * The six tiles are identical markup with different words, so a class-based
+ * lookup always lands on the first one. The label is the only thing that
+ * identifies a tile, and it is also what a reader uses to find it.
+ *
+ * @throws if the tile is not there — a silent pass-through would leave the old
+ *         figure on all 42 product pages looking exactly like a successful run.
+ */
+function setQuickInfo(html, label, value, note) {
+  const re = new RegExp(
+    `(<div class="fbj-pov-qi-label">${label}</div>\\s*`
+    + `<div class="fbj-pov-qi-val">)[\\s\\S]*?(</div>\\s*`
+    + `<div class="fbj-pov-qi-note">)[\\s\\S]*?(</div>)`);
+  if (!re.test(html)) throw new Error(`setQuickInfo: no "${label}" tile in this page`);
+  return html.replace(re, (_m, open, mid, close) => open + value + mid + note + close);
+}
+
 function replaceInner(html, cls, tag, inner) {
   const open = new RegExp(`<${tag}\\b[^>]*class="${cls}"[^>]*>`);
   const m = open.exec(html);
@@ -203,9 +222,32 @@ export function fillBlock(block, c) {
   h = replaceInner(h, 'fbj-pov-card-name', 'div', esc(c.cardName));
   h = replaceInner(h, 'fbj-pov-card-sub', 'div', esc(c.cardSub));
 
-  // Production time: "7–<span>14</span>" business days.
-  h = replaceInner(h, 'fbj-pov-qi-val', 'div',
-    `${esc(c.production.from)}–<span>${esc(c.production.to)}</span>`);
+  /* ── The quick-info tiles ────────────────────────────────────────────────
+   *
+   * Six tiles: Design Fee, Shipping, Minimum Order, Sizes Available, Proof
+   * Sent In, Production. Two of them were wrong.
+   *
+   * Production read `${c.production.from}–${c.production.to}` "Business days"
+   * — a per-garment ladder (jerseys 7–14, uniform sets 10–16, reversibles
+   * 12–18, blanks 5–10) describing a scheduling model the factory does not
+   * run. The owner settled it on 2026-09-19: one window, 1 to 2 weeks,
+   * starting when the customer approves the design. The unit under the number
+   * has to change with it, or the tile reads "1–2 business days".
+   *
+   * Minimum Order read "None / 1 or 500 — both fine", left over from before
+   * the owner set the minimum at 10. The 2026 MOQ pass rewrote ~610 places and
+   * walked past this one, because the claim is the single word "None" and
+   * check-build's guard looks for the phrase "no minimum".
+   *
+   * Tiles are found by their own label, not by position: replaceInner takes
+   * the FIRST element with a class, and every tile shares these three classes,
+   * so editing by class silently rewrote the Design Fee tile instead.
+   *
+   * product-content.json still carries its `production` objects; nothing reads
+   * them any more. */
+  h = setQuickInfo(h, 'Production', '1–<span>2</span>', 'Weeks, after approval');
+  h = setQuickInfo(h, 'Minimum Order', '<span>10</span>',
+    'Pieces per product — mix sizes freely');
 
   // ── customization / fabric / size guide / who-it-is-for intros ────────────
   h = replaceInner(h, 'fbj-pco-header-sub', 'p', c.customizationIntro);

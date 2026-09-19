@@ -33,7 +33,7 @@
   "faqs": [
    {
     "q": "How quickly will I hear back?",
-    "a": "Within one business day, usually the same day. If your deadline is tight, say so in the first message rather than at the end — a compressed timeline changes how we sequence the work, and that decision has to be made at the start to be worth anything."
+    "a": "Within one business day, usually the same day. If you are working to a fixed date, put it in the first message rather than at the end. We cannot compress production — it runs 1 to 2 weeks after you approve the design — but we can work backward from your date and tell you the last day we can still take the order, and that is only useful if we know the date at the start."
    },
    {
     "q": "What should I include to get a real answer first time?",
@@ -71,8 +71,8 @@
     "a": "Yes, and you should. Design, artwork and pricing do not depend on who is playing — only sizes and names do. Programs that settle everything else first are never the ones ringing us the week before their first game."
    },
    {
-    "q": "What if I need it faster than your normal timeline?",
-    "a": "Say so in the first message. There are things we can do about a compressed timeline, but they are decisions about how the work is sequenced and they have to be made at the start. We will also tell you honestly what is achievable rather than what you would like to hear."
+    "q": "What if our date is sooner than your timeline?",
+    "a": "Say so in the first message. Production is 1 to 2 weeks after you approve the design and there is no faster tier to buy, so instead of a surcharge you get arithmetic: we work backward from your date and tell you the last day we can accept the order and still make it. Where that day has already passed we say so, rather than telling you what you would like to hear."
    },
    {
     "q": "Do I need to attach artwork?",
