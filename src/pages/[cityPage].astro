@@ -10,6 +10,10 @@ import Shell from '../layouts/Shell.astro';
 import { makePage } from '../lib/newpage.js';
 import { rewrite, dropFontImports } from '../lib/site.js';
 import { faqSchema, breadcrumbSchema, schemaTags } from '../lib/schema.js';
+import { picksWithPhotos, extraFaqs } from '../lib/city-extras.js';
+import { designTool } from '../lib/design-tool.js';
+import { enhanceImages } from '../lib/images.js';
+import QuickQuote from '../components/QuickQuote.astro';
 
 export function getStaticPaths() {
   return locations.map((loc) => ({ params: { cityPage: loc.slug }, props: { loc } }));
@@ -19,14 +23,18 @@ const { loc } = Astro.props;
 const route = `/${loc.slug}/`;
 const page = makePage({
   route, title: loc.title, description: loc.description,
-  styles: ['/assets/fbj-locations.css'],
+  styles: ['/assets/fbj-locations.css', '/assets/fbj-quickquote.css', '/assets/fbj-design.css'],
 });
+
+// Ten questions: the six this city researched, then four built from its own
+// record. See src/lib/city-extras.js.
+const faqs = [...(loc.faqs || []), ...extraFaqs(loc)];
 
 const byCity = Object.fromEntries(locations.map((l) => [l.slug, l]));
 const nearby = (loc.nearby || []).map((s) => byCity[s]).filter(Boolean);
 
 const jsonLd = schemaTags([
-  faqSchema(loc.faqs || []),
+  faqSchema(faqs),
   breadcrumbSchema(route, `Basketball Jerseys ${loc.city}`),
 ]);
 ---
@@ -72,11 +80,20 @@ const jsonLd = schemaTags([
             )}
 
             {b.picks && (
-              <div class="fbj-loc-picks">
-                {b.picks.map((p) => (
-                  <a class="fbj-loc-pick" href={`/product/${p.slug}/`}>
-                    <div class="fbj-loc-pick-name">{p.name}</div>
-                    <p set:html={p.why} />
+              <div class="fbj-loc-picks fbj-loc-picks--photo">
+                {picksWithPhotos(b).map((p) => (
+                  <a class="fbj-loc-pick" href={p.href}>
+                    {p.img && (
+                      <span class="fbj-loc-pick-img">
+                        <img src={p.img} srcset={p.srcset} sizes="(max-width: 700px) 45vw, 260px"
+                             width="416" height="416" alt={p.alt} loading="lazy" decoding="async" />
+                      </span>
+                    )}
+                    <span class="fbj-loc-pick-body">
+                      <span class="fbj-loc-pick-name">{p.name}</span>
+                      {p.price && <span class="fbj-loc-pick-price">from {p.price} / piece</span>}
+                      <p set:html={p.why} />
+                    </span>
                   </a>
                 ))}
               </div>
@@ -86,12 +103,16 @@ const jsonLd = schemaTags([
       );
     })}
 
-    {loc.faqs?.length > 0 && (
+    <QuickQuote productName={`Custom basketball jerseys in ${loc.city}`} pageTitle={loc.title} />
+
+    <Fragment set:html={enhanceImages(designTool({ headingLevel: 'h2', refererTitle: loc.title }))} />
+
+    {faqs.length > 0 && (
       <section class="fbj-loc-sec">
         <div class="fbj-loc-inner">
           <h2 class="fbj-loc-h2">{loc.city} <span>Questions</span></h2>
           <div class="fbj-loc-faq">
-            {loc.faqs.map((f) => (
+            {faqs.map((f) => (
               <div class="fbj-loc-faq-item">
                 <h3 class="fbj-loc-faq-q">{f.q}</h3>
                 <p class="fbj-loc-faq-a" set:html={f.a} />

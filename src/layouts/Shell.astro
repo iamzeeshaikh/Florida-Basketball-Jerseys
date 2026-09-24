@@ -30,7 +30,9 @@ const head = merchantOffer(noindexDuplicateArchive(
 const isProduct = page.route.startsWith('/product/') && page.route !== '/product/' && !page.route.includes('/page/');
 // The design tool renders in two places from one source; both need its CSS and
 // its script. See src/lib/design-tool.js.
-const isDesignTool = isProduct || page.route === '/design-your-jersey/';
+// The tool also runs on the home page and on every city page (2026-09-24).
+const isDesignTool = isProduct || page.route === '/design-your-jersey/'
+  || page.route === '/' || /^\/basketball-jerseys-[a-z-]+\/$/.test(page.route);
 // The quick-quote strip opens product and category pages.
 const hasQuickQuote = isProduct
   || (page.route.startsWith('/product-category/') && !page.route.includes('/page/'));

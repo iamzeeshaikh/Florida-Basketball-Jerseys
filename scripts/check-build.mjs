@@ -328,20 +328,19 @@ for (const file of pages) {
     if (!html.includes('id="fbj-qa-title"')) problems.push(`${route} — no Quick Answers block`);
     if (!html.includes('data-fbj-gallery')) problems.push(`${route} — no gallery`);
 
-    /* ── Honest trust content, not a card checkout that does not exist ──────
+    /* ── Payment badges and how an order is paid ───────────────────────────
      *
-     * The hero used to carry "SECURE CHECKOUT · PROTECTED CONTENT" over Visa,
-     * Mastercard, Apple Pay, G Pay and PayPal logos. None of those has ever
-     * worked on this store: WordPress had no gateway enabled, and the owner's
-     * decision is that there will not be one. The DMCA badge is real and
-     * stays. */
-    for (const fake of ['payments.png', 'payment-image', 'secure-icons']) {
-      if (html.includes(fake)) problems.push(`${route} — still shows the fake payment badge ${fake}`);
+     * Payment moved online on 2026-09-24 (owner): the invoice that follows
+     * proof approval is paid by PayPal or by card, so the card, PayPal and SSL
+     * badges the theme shipped are true again and are expected on the page.
+     * The DMCA badge is real and stays. What must NOT come back is a claim
+     * that the site charges a card at checkout — it does not. */
+    for (const badge of ['payments', 'payment-image', 'secure-icons', 'dmca']) {
+      if (!html.includes(badge)) problems.push(`${route} — trust badge ${badge} is missing`);
     }
-    if (/secure checkout/i.test(flat)) problems.push(`${route} — claims a "secure checkout" it does not have`);
+    if (/cash on delivery/i.test(flat)) problems.push(`${route} — offers cash on delivery, which the owner withdrew`);
     if (!html.includes('fbj-buy__trust-list')) problems.push(`${route} — the honest trust list is missing`);
-    if (!/dmca/i.test(html)) problems.push(`${route} — the DMCA badge was dropped; it is real and stays`);
-    if (!/no online payment/i.test(flat)) {
+    if (!/paypal invoice/i.test(flat)) {
       problems.push(`${route} — does not say how an order is paid for`);
     }
     // The one window, on the page that sells the garment.

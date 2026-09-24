@@ -35,18 +35,13 @@ const SITE = 'https://floridabasketballjerseys.com';
 
 // Spelt out rather than a boolean so the order email, the confirmation email
 // and the buyer's own screen all say the same words.
+// One method, spelt out so the order email, the confirmation email and the
+// buyer's own screen all say the same words. Cash on delivery was withdrawn
+// by the owner on 2026-09-24: every payment is taken online.
 const PAYMENT_METHODS = {
-  cod: {
-    label: 'Cash on delivery',
-    detail: 'Pay the driver when the order arrives.',
-    // The first line of the order email. It decides what the office does next
-    // — nothing, versus send an invoice — so it is a fixed string, printed
-    // above the reference rather than buried among the address fields.
-    banner: 'Cash on delivery',
-  },
   paypal: {
     label: 'PayPal',
-    detail: 'We email you a PayPal invoice once you approve your design proof.',
+    detail: 'We email you a PayPal invoice once you approve your design proof. Pay it by PayPal or by card.',
     banner: 'PayPal \u2014 invoice after proof approval',
   },
 };
@@ -281,9 +276,6 @@ function nextSteps(method) {
   }
   steps.push('Production takes 1 to 2 weeks after you approve the design.');
   steps.push('Free shipping to any address in the United States.');
-  if (method.label === 'Cash on delivery') {
-    steps.push('You pay cash to the driver when the order arrives. Nothing is charged before then.');
-  }
   return steps;
 }
 

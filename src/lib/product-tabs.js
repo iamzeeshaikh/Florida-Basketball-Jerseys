@@ -131,7 +131,7 @@ function specRows(slug) {
   rows.push(['Production time', `${TURNAROUND_SENTENCE}. There is no rush service at any price.`]);
   rows.push(['Design and proofing', 'Free, with unlimited revisions. Nothing is produced until you approve the digital proof.']);
   rows.push(['Shipping', 'Free to every address in all 50 US states.']);
-  rows.push(['Payment', 'Cash on delivery, or a PayPal invoice we email you after you approve your proof. No card is taken on this site.']);
+  rows.push(['Payment', 'Online — a PayPal invoice we email you after you approve your proof. No card is taken on this site.']);
 
   return rows;
 }
@@ -160,10 +160,7 @@ function wrapWideTable(body) {
     .replace(/<\/table>/i, '</table></div>');
 }
 
-const FAQ_NOTE = '<p class="fbj-tabs__note">The six short answers &mdash; price, minimum, '
-  + 'turnaround, payment, shipping and sizes &mdash; are in '
-  + '<a href="#fbj-qa-title">the Quick Answers block near the top of this page</a>. '
-  + 'These are the longer ones, about the product itself.</p>';
+const FAQ_NOTE = '';
 
 const TABS = [
   { id: 'tab-description_tab', label: 'Description', hint: 'What it is and how it is made' },

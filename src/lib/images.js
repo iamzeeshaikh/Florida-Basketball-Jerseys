@@ -58,9 +58,9 @@ export function webpFor(src) {
 // page that a screen reader got wrong.
 const BADGE_ALT = [
   [/dmca-badge/i, 'DMCA protected — site content is registered and monitored'],
-  [/payments?\.png/i, 'Card and wallet logos — this site takes no card payment; you pay cash on delivery or a PayPal invoice'],
-  [/payment-image/i, 'Card and PayPal logos — this site takes no card payment; you pay cash on delivery or a PayPal invoice'],
-  [/secure-icons/i, 'Padlock and security logos — this site is served over HTTPS and asks for no payment details'],
+  [/payments?\.png/i, 'Pay by Visa, Mastercard, American Express, JCB, Apple Pay or Google Pay'], //  (was: a PayPal invoice'],
+  [/payment-image/i, 'Pay online by PayPal or card over a secure connection'], // (was: cash on delivery or a PayPal invoice'],
+  [/secure-icons/i, 'Secure SSL encrypted connection'], // (was: payment details'],
 ];
 
 function altFor(src) {
@@ -137,9 +137,29 @@ export function enhanceImages(html) {
     }
     if (!/\bdecoding\s*=/i.test(out)) out = out.replace(/<img\b/i, '<img decoding="async"');
 
-    // 3. WebP, offered rather than forced
+    // 3. WebP, offered rather than forced.
+    //
+    // The <source> has to carry the SAME candidates as the <img>: a browser
+    // that can decode WebP takes the source and never looks at the img's
+    // srcset, so a single 416px WebP was being stretched to fill a 540px
+    // gallery stage on every product page — the visible symptom was a soft,
+    // slightly blurred product photo (owner, 2026-09-24). Where the img is
+    // responsive the source is rebuilt from the same list, and `sizes` is
+    // copied with it so the browser picks by the same rule.
     const webp = webpFor(src);
     if (!webp) return out;
-    return `<picture><source srcset="${webp}" type="image/webp">${out}</picture>`;
+    const srcsetAttr = /\bsrcset\s*=\s*"([^"]+)"/i.exec(out);
+    const sizesAttr = /\bsizes\s*=\s*"([^"]+)"/i.exec(out);
+    let sourceSet = webp;
+    if (srcsetAttr) {
+      const mapped = srcsetAttr[1].split(',').map((part) => {
+        const [u, ...rest] = part.trim().split(/\s+/);
+        const w = webpFor(u);
+        return w ? [w, ...rest].join(' ') : null;
+      }).filter(Boolean);
+      if (mapped.length) sourceSet = mapped.join(', ');
+    }
+    const sizes = sizesAttr ? ` sizes="${sizesAttr[1]}"` : '';
+    return `<picture><source srcset="${sourceSet}"${sizes} type="image/webp">${out}</picture>`;
   });
 }

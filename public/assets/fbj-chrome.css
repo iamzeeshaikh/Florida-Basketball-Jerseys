@@ -1549,3 +1549,25 @@
     transform: none !important;
   }
 }
+
+/* Home: the catalogue in pictures (src/lib/home-grid.js) */
+.fbj-sg { background: #fff; padding: 72px 24px; font-family: 'DM Sans', system-ui, sans-serif; }
+.fbj-sg__in { max-width: 1140px; margin: 0 auto; }
+.fbj-sg__head { text-align: center; margin-bottom: 40px; }
+.fbj-sg__eyebrow { display: inline-block; font-size: 11.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #F4700A; margin-bottom: 12px; }
+.fbj-sg__h2 { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(32px, 4vw, 48px); font-weight: 900; text-transform: uppercase; color: #0B1F3A; line-height: 1; margin: 0 0 14px; }
+.fbj-sg__h2 span { color: #F4700A; }
+.fbj-sg__sub { font-size: 16px; color: #5A6F87; max-width: 620px; margin: 0 auto; line-height: 1.7; }
+.fbj-sg__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.fbj-sg__card { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px #E3E8EF; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease; }
+.fbj-sg__card:hover { transform: translateY(-3px); box-shadow: 0 22px 40px -26px rgba(11,31,58,.5), 0 0 0 1px #E3E8EF; }
+.fbj-sg__img { display: block; aspect-ratio: 1 / 1; overflow: hidden; background: #fff; }
+.fbj-sg__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fbj-sg__body { display: grid; gap: 4px; padding: 14px 16px 18px; }
+.fbj-sg__name { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; text-transform: uppercase; font-size: 20px; color: #0B1F3A; line-height: 1.05; }
+.fbj-sg__line { font-size: 13.5px; color: #5A6F87; line-height: 1.45; }
+.fbj-sg__price { color: #F4700A; font-weight: 700; font-size: 14px; margin-top: 2px; }
+.fbj-sg__all { display: block; text-align: center; margin-top: 28px; color: #0B1F3A; font-weight: 700; text-decoration: none; }
+.fbj-sg__all:hover { color: #F4700A; }
+@media (max-width: 1000px) { .fbj-sg__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .fbj-sg__grid { grid-template-columns: 1fr 1fr; gap: 12px; } .fbj-sg { padding: 48px 16px; } }

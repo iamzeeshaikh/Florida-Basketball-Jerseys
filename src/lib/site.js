@@ -277,13 +277,11 @@ export function merchantOffer(head) {
       url: o.url,
       availability: o.availability || 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition',
-      // GoodRelations URIs: schema.org's own PaymentMethod enumeration still
-      // points at them, and they are the only vocabulary that has a term for
-      // cash on delivery. Truthful because these are the two the checkout
-      // offers -- see api/order.js, which rejects anything else.
+      // Payment is online and follows proof approval: a PayPal invoice, paid
+      // by PayPal or by card. See api/order.js.
       acceptedPaymentMethod: [
-        'http://purl.org/goodrelations/v1#COD',
         'http://purl.org/goodrelations/v1#PayPal',
+        'http://purl.org/goodrelations/v1#ByInvoice',
       ],
       priceValidUntil: validUntil,
       seller: { '@type': 'Organization', name: 'Florida Basketball Jerseys', url: `${PROD_ORIGIN}/` },

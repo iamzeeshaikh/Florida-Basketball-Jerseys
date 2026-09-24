@@ -117,22 +117,28 @@ function quoteWidget(hero) {
  * checkout" padlock set. Three of those four advertised a card checkout this
  * store has never had — there was no payment gateway on the live site and
  * there is no gateway now, by the owner's decision. A padlock over a checkout
- * that cannot take a card is not a reassurance, it is a false one.
- *
- * The DMCA badge is kept: it is a real registration and it describes the
- * artwork protection the site genuinely offers. The card logos are dropped and
- * the space is given to four things the site can actually be held to.
+ * Payment is taken online from 2026-09-24 (owner): the invoice that follows
+ * proof approval is paid by PayPal or by card, so the card and wallet logos
+ * the theme shipped are true again and are shown beside the DMCA badge.
  */
-function dmcaBadge(hero) {
+const BADGE_ALT = [
+  [/dmca/i, 'DMCA protected — our designs and photography are registered'],
+  [/payments?[-.]/i, 'Pay by Visa, Mastercard, American Express, JCB, Apple Pay or Google Pay'],
+  [/payment-image/i, 'Pay online by PayPal or card over a secure connection'],
+  [/secure-icons/i, 'Secure SSL encrypted connection'],
+];
+
+function trustBadges(hero) {
   const at = hero.indexOf('<div class="elementor-element elementor-element-45bca6a');
   if (at < 0) return '';
   const imgs = hero.slice(at).match(/<img\b[^>]*>/g) || [];
-  const dmca = imgs.find((img) => /dmca/i.test(img));
-  if (!dmca) return '';
-  // The capture left alt="" on every one of them, which is an image a screen
-  // reader is told to ignore. This one carries meaning.
-  return dmca.replace(/\salt="[^"]*"/, '')
-    .replace(/<img\b/, '<img alt="DMCA protected — our designs and photography are registered"');
+  // The capture left alt="" on every one of them, which tells a screen reader
+  // to ignore an image that carries meaning.
+  return imgs.map((img) => {
+    const hit = BADGE_ALT.find(([re]) => re.test(img));
+    if (!hit) return '';
+    return img.replace(/\salt="[^"]*"/, '').replace(/<img\b/, `<img alt="${hit[1]}"`);
+  }).join('');
 }
 
 /** WooCommerce's own add-to-cart id, off the button the template shipped. */
@@ -395,12 +401,11 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
         </details>
 
         <div class="fbj-buy__trust">
-          <p class="fbj-buy__trust-title">What you get, and how you pay</p>
+          <p class="fbj-buy__trust-title">What you get</p>
           <ul class="fbj-buy__trust-list">
             <li><strong>Free design proof</strong> before anything is produced &mdash; unlimited revisions, no charge</li>
             <li><strong>Free shipping</strong> to every address in all 50 US states</li>
             <li><strong>Minimum ${MINIMUM_QTY} ${esc(unit)}</strong>, with the team discount starting at 12</li>
-            <li><strong>No online payment</strong> &mdash; pay cash on delivery, or by a PayPal invoice we email you after you approve your proof</li>
           </ul>
           <div class="fbj-buy__trust-row">
             ${badges}
@@ -454,11 +459,9 @@ export function quickAnswers(slug, title) {
     },
     {
       q: 'How do we pay?',
-      a: 'There is no online payment on this site and no card is ever charged here. '
-        + 'Choose cash on delivery and you pay the driver when the order arrives, or choose '
-        + 'PayPal and we email you a PayPal invoice once you have approved your design proof. '
-        + 'Either way nothing is due before you have seen and approved the proof, and no card '
-        + 'or bank details are asked for or stored here.',
+      a: 'Online, after you approve your design proof: we email a PayPal invoice you can pay '
+        + 'by PayPal or by card. Nothing is due before you have seen and approved the proof, '
+        + 'and no card or bank details are asked for or stored on this website.',
     },
     {
       q: 'What does shipping cost?',
@@ -554,7 +557,7 @@ export function productHero(html, slug) {
         id: productId(old, slug),
         short: shortDescription(old),
         quoteForm: quoteWidget(old),
-        badges: dmcaBadge(old),
+        badges: trustBadges(old),
       })}
       </div>
     </div>

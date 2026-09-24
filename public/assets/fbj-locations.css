@@ -123,3 +123,15 @@
   .fbj-loc-sec { padding: 44px 0; }
   .fbj-loc-card, .fbj-loc-pick { padding: 18px; }
 }
+
+/* City picks with the product photo (2026-09-24) */
+.fbj-loc-picks--photo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.fbj-loc-picks--photo .fbj-loc-pick { display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 16px; background: #fff; text-decoration: none; }
+.fbj-loc-pick-img { display: block; aspect-ratio: 1 / 1; overflow: hidden; background: #fff; }
+.fbj-loc-pick-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fbj-loc-pick-body { display: grid; gap: 6px; padding: 14px 16px 18px; }
+.fbj-loc-picks--photo .fbj-loc-pick-name { font-size: 18px; }
+.fbj-loc-pick-price { color: #c8102e; font-weight: 700; font-size: 14px; }
+.fbj-loc-picks--photo .fbj-loc-pick p { margin: 0; font-size: 14px; line-height: 1.55; }
+@media (max-width: 900px) { .fbj-loc-picks--photo { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 540px) { .fbj-loc-picks--photo { grid-template-columns: 1fr; } .fbj-loc-pick-img { aspect-ratio: 16 / 10; } }

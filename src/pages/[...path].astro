@@ -3,7 +3,8 @@ import pages from '../data/pages.json';
 import sitemapLinks from '../data/sitemap-links.json';
 import { rewrite, dropFontImports, dropEntranceAnimations, firstImage, markPriceAsFrom, showStartingPrice, repointDeadLinks, trailingSlashLinks } from '../lib/site.js';
 import { applyPrices } from '../lib/prices.js';
-import { productCitiesSection, homeCitiesSection, homeGuidesSection } from '../lib/city-links.js';
+import { productCitiesSection, homeGuidesSection } from '../lib/city-links.js';
+import { homeStyleGrid } from '../lib/home-grid.js';
 import { applyProductContent, polishPage, splitForDesigner } from '../lib/product-sections.js';
 import { productHero, quickAnswers, heroImage, QQ_SLOT } from '../lib/product-hero.js';
 import { addDescriptionTab } from '../lib/product-description.js';
@@ -69,7 +70,10 @@ const body = productSlug
         productSlug), productSlug, pageTitleFrom(page.content))
       + productCitiesSection(productSlug, pageTitleFrom(page.content))
     : page.route === '/'
-      ? polishPage(page.content) + homeCitiesSection() + homeGuidesSection()
+      // The "basketball jerseys by city" grid was removed from the home page
+      // on 2026-09-24 at the owner's request; the twenty city pages stay
+      // linked from the Locations menu and the footer.
+      ? insertStyleGrid(polishPage(page.content)) + homeGuidesSection()
       : hasCatContent
         ? addCategoryContent(polishPage(page.content), catSlug)
         : hasPageFaqs(page.route)
@@ -90,7 +94,16 @@ const html = trailingSlashLinks(repointDeadLinks(markPriceAsFrom(applyPrices(dro
 // gallery and before the listing. The existing Elementor form stays where it
 // is further down — this one is for the visitor who arrived knowing what they
 // want and does not intend to scroll.
-const showQuickQuote = Boolean(productSlug) || isCategory;
+// The photo grid goes straight after the hero, where the page previously
+// went from a headline into a wall of type. See src/lib/home-grid.js.
+function insertStyleGrid(html) {
+  const anchor = '<section class="fbj-cat-wrap"';
+  const at = html.indexOf(anchor);
+  return at < 0 ? html + homeStyleGrid() : html.slice(0, at) + homeStyleGrid() + html.slice(at);
+}
+
+const isHome = page.route === '/';
+const showQuickQuote = Boolean(productSlug) || isCategory || isHome;
 const pageTitle = pageTitleFrom(html);
 
 // The designer goes on the product page itself, not only on its own page: the
@@ -141,6 +154,11 @@ const jsonLd = schemaTags([
       <Fragment set:html={beforeQuote} />
       <QuickQuote productName={pageTitle} pageTitle={page.head.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? pageTitle} />
       <Fragment set:html={afterQuote} />
+    </>
+  ) : isHome ? (
+    <>
+      <Fragment set:html={dropFontImports(rewrite(html))} />
+      <Fragment set:html={enhanceImages(designTool({ headingLevel: 'h2', refererTitle: headTitle || pageTitle }))} />
     </>
   ) : (
     <Fragment set:html={dropFontImports(rewrite(html))} />

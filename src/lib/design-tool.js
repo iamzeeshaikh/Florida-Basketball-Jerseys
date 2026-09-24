@@ -358,7 +358,7 @@ export function designTool({ ownSlug = null, headingLevel = 'h2', refererTitle =
             <a class="fbj-dt__btn fbj-dt__btn--dark add_to_cart_button ajax_add_to_cart"
                href="#" rel="nofollow" data-fbj-dt-cart hidden>Add to cart</a>
           </div>
-          <p class="fbj-dt__fine">Free design and a free proof &middot; minimum ${MINIMUM_PIECES} pieces &middot; free shipping to every address in all 50 US states &middot; pay cash on delivery or by a PayPal invoice we email you after you approve your proof.</p>
+          <p class="fbj-dt__fine">Free design and a free proof &middot; minimum ${MINIMUM_PIECES} pieces &middot; free shipping to every address in all 50 US states &middot; pay online by PayPal or card, against an invoice we email you after you approve your proof.</p>
         </div>
       </aside>
     </form>
