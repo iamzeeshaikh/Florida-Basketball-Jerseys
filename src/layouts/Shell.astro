@@ -33,9 +33,15 @@ const isProduct = page.route.startsWith('/product/') && page.route !== '/product
 // The tool also runs on the home page and on every city page (2026-09-24).
 const isDesignTool = isProduct || page.route === '/design-your-jersey/'
   || page.route === '/' || /^\/basketball-jerseys-[a-z-]+\/$/.test(page.route);
-// The quick-quote strip opens product and category pages.
+// The quick-quote strip opens product and category pages, and since
+// 2026-09-24 the home page and every city page as well. Its stylesheet has to
+// follow it: without the stylesheet the form renders as bare labels and inputs
+// AND the honeypot ("Leave this empty") becomes visible, because that field is
+// hidden in CSS.
 const hasQuickQuote = isProduct
-  || (page.route.startsWith('/product-category/') && !page.route.includes('/page/'));
+  || (page.route.startsWith('/product-category/') && !page.route.includes('/page/'))
+  || page.route === '/'
+  || /^\/basketball-jerseys-[a-z-]+\/$/.test(page.route);
 ---
 <!DOCTYPE html>
 <html lang="en-US">

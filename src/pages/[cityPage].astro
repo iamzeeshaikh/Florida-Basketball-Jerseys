@@ -23,7 +23,7 @@ const { loc } = Astro.props;
 const route = `/${loc.slug}/`;
 const page = makePage({
   route, title: loc.title, description: loc.description,
-  styles: ['/assets/fbj-locations.css', '/assets/fbj-quickquote.css', '/assets/fbj-design.css'],
+  styles: ['/assets/fbj-locations.css'],
 });
 
 // Ten questions: the six this city researched, then four built from its own
