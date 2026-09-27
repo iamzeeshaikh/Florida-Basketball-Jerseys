@@ -53,7 +53,7 @@ export function homeStyleGrid() {
     <div class="fbj-sg__head">
       <span class="fbj-sg__eyebrow">What we make</span>
       <h2 class="fbj-sg__h2" id="fbj-sg-title">Every Jersey <span>Florida Teams Order</span></h2>
-      <p class="fbj-sg__sub">Photographed, priced and ready to customize — minimum ${MINIMUM_PIECES} pieces, free design, free shipping to every address in all 50 US states.</p>
+      <p class="fbj-sg__sub">Photographed, priced and ready to customize — minimum ${MINIMUM_PIECES} pieces, free design, free shipping to every city in Florida.</p>
     </div>
     <div class="fbj-sg__grid">${cards}</div>
     <a class="fbj-sg__all" href="/shop/">See all 42 products &rarr;</a>

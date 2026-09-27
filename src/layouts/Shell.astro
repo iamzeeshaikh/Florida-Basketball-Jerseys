@@ -3,7 +3,8 @@
 // and footer, and the trailing vendor scripts. `[...path].astro` renders the
 // migrated pages with it; the cart-flow pages WordPress never served as HTML
 // borrow a captured record so they inherit identical chrome.
-import { rewrite, dropFontImports, trimUnusedFonts, noindexEmptyCategory, ensureMeta, noindexDuplicateArchive, pageOf, merchantOffer, dropMissingWordPressAssets } from '../lib/site.js';
+import { rewrite, dropFontImports, trimUnusedFonts, noindexEmptyCategory, ensureMeta, noindexDuplicateArchive, pageOf, merchantOffer, dropMissingWordPressAssets, applySeoMeta, noindexUtility, deferScripts, dropUnusedStylesheets } from '../lib/site.js';
+import seoMeta from '../data/seo-meta.json';
 import categoryMeta from '../data/category-meta.json';
 import routeMeta from '../data/route-meta.json';
 import { ASSET_VERSION } from '../lib/assets.js';
@@ -18,7 +19,7 @@ const { page, ogImage, lcpImage } = Astro.props;
 // everything else falls back to the page's own og:description.
 const catSlug = page.route.startsWith('/product-category/')
   ? page.route.replace('/product-category/', '').replace(/\/$/, '') : null;
-const head = merchantOffer(noindexDuplicateArchive(
+const head = dropUnusedStylesheets(deferScripts(noindexUtility(applySeoMeta(merchantOffer(noindexDuplicateArchive(
   noindexEmptyCategory(
     ensureMeta(trimUnusedFonts(dropFontImports(dropMissingWordPressAssets(rewrite(page.head)))), {
       description: pageOf((catSlug ? categoryMeta[catSlug] : null)
@@ -26,7 +27,7 @@ const head = merchantOffer(noindexDuplicateArchive(
       image: ogImage ?? null,
     }),
     page.route),
-  page.route));
+  page.route)), seoMeta[page.route]), page.route)), page.route);
 const isProduct = page.route.startsWith('/product/') && page.route !== '/product/' && !page.route.includes('/page/');
 // The design tool renders in two places from one source; both need its CSS and
 // its script. See src/lib/design-tool.js.
@@ -97,7 +98,7 @@ const hasQuickQuote = isProduct
 		<Header page={page} />
 		<slot />
 		<Footer page={page} />
-<Fragment set:html={dropFontImports(dropMissingWordPressAssets(rewrite(page.tail)))} />
+<Fragment set:html={dropUnusedStylesheets(deferScripts(dropFontImports(dropMissingWordPressAssets(rewrite(page.tail)))), page.route)} />
 <script src={`/assets/fbj.js?v=${ASSET_VERSION}`} data-v={ASSET_VERSION} defer></script>
 <script src={`/assets/cart.js?v=${ASSET_VERSION}`} data-v={ASSET_VERSION} defer></script>
 {/* after cart.js, which publishes window.fbjCart for the Add to Cart button */}

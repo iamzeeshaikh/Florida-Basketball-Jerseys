@@ -110,7 +110,7 @@
  "/locations/": {
   "eyebrow": "Serving Florida",
   "h2": "Questions About Where We Ship",
-  "sub": "We ship free across the USA; these pages exist because ordering in Florida has specifics worth writing down.",
+  "sub": "We ship free to every city in Florida; these pages exist because ordering in Florida has specifics worth writing down.",
   "faqs": [
    {
     "q": "Do you only serve Florida?",
@@ -118,7 +118,7 @@
    },
    {
     "q": "Does shipping cost more the further away we are?",
-    "a": "No. Shipping is free across the USA and distance does not change the price or, in practice, the schedule. What can change the schedule is a delivery address that will be empty in the delivery week — a school over a break is the usual culprit."
+    "a": "No. Shipping is free everywhere in Florida and distance does not change the price or, in practice, the schedule. What can change the schedule is a delivery address that will be empty in the delivery week — a school over a break is the usual culprit."
    },
    {
     "q": "Why does the gym matter more than the city?",

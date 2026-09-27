@@ -279,7 +279,7 @@ function facts(slug) {
     [I.clock, `<strong>${TURNAROUND_CHIP}</strong> production &middot; starts when you approve the design`],
     [I.proof, '<strong>Free digital proof</strong> &mdash; approve it before anything is produced'],
     [I.ruler, `<strong>${sizeRanges(slug)}</strong> &mdash; mix sizes freely in one order`],
-    [I.truck, '<strong>Free shipping</strong> to every address in all 50 US states'],
+    [I.truck, '<strong>Free shipping</strong> to every address in every city in Florida'],
   ].filter(Boolean);
   return `<ul class="fbj-buy__facts">${items.map(([icon, text]) => `
           <li>${icon}<span>${text}</span></li>`).join('')}
@@ -355,7 +355,7 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
   return `<div class="fbj-buy">
         <ul class="fbj-buy__chips">
           <li>${I.check}Free design</li>
-          <li>${I.check}Free USA shipping</li>
+          <li>${I.check}Free shipping across Florida</li>
           <li>${I.check}Minimum ${MINIMUM_QTY} ${esc(unit)}</li>
         </ul>
         <h1 class="fbj-buy__title">${esc(title)}</h1>
@@ -404,7 +404,7 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
           <p class="fbj-buy__trust-title">What you get</p>
           <ul class="fbj-buy__trust-list">
             <li><strong>Free design proof</strong> before anything is produced &mdash; unlimited revisions, no charge</li>
-            <li><strong>Free shipping</strong> to every address in all 50 US states</li>
+            <li><strong>Free shipping</strong> to every address in every city in Florida</li>
             <li><strong>Minimum ${MINIMUM_QTY} ${esc(unit)}</strong>, with the team discount starting at 12</li>
           </ul>
           <div class="fbj-buy__trust-row">
@@ -465,7 +465,7 @@ export function quickAnswers(slug, title) {
     },
     {
       q: 'What does shipping cost?',
-      a: 'Nothing. Shipping is free on every order to every address in all 50 US states, '
+      a: 'Nothing. Shipping is free on every order to every address in every city in Florida, '
         + 'with no order value required to qualify and no delivery charge added later.',
     },
     {

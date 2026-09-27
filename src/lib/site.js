@@ -412,3 +412,102 @@ export function dropMissingWordPressAssets(html) {
     // <link rel=stylesheet> and <link rel=prefetch as=script>
     .replace(/<link\b[^>]*\bhref=["'][^"']*\/wp-includes\/(?:js|css)\/dist\/[^"']*["'][^>]*>\s*/gi, '');
 }
+
+
+/**
+ * Title and description overrides from src/data/seo-meta.json (2026-09-27).
+ *
+ * The captured WordPress titles carried " | Florida Basketball Jerseys" on the
+ * end, which pushed 42 of 44 product titles and all 20 city titles past the
+ * ~60 characters Google shows, and fifteen policy pages shipped descriptions
+ * of 300-400 characters that get truncated. Each route listed there gets a
+ * title that leads with the query the page is meant to win, and a description
+ * under 160 characters; og: and twitter: copies follow.
+ */
+export function applySeoMeta(head, meta) {
+  if (!head || !meta) return head;
+  const a = (v) => attr(v);
+  let out = head;
+  const set = (re, tag) => { out = re.test(out) ? out.replace(re, tag) : out.replace(/<\/title>/, `</title>\n${tag}`); };
+  if (meta.title) {
+    out = out.replace(/<title>[\s\S]*?<\/title>/, `<title>${a(meta.title)}</title>`);
+    set(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${a(meta.title)}" />`);
+    set(/<meta name="twitter:title"[^>]*>/, `<meta name="twitter:title" content="${a(meta.title)}" />`);
+  }
+  if (meta.description) {
+    set(/<meta name="description"[^>]*>/, `<meta name="description" content="${a(meta.description)}" />`);
+    set(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${a(meta.description)}" />`);
+    set(/<meta name="twitter:description"[^>]*>/, `<meta name="twitter:description" content="${a(meta.description)}" />`);
+  }
+  return out;
+}
+
+/** Steps of the ordering flow and account screens: useful to a visitor, nothing to a search result. */
+const NOINDEX_ROUTES = new Set([
+  '/cart/', '/checkout/', '/my-account/', '/my-account/lost-password/', '/search/', '/thank-you/',
+]);
+export function noindexUtility(head, route) {
+  if (!head || !NOINDEX_ROUTES.has(route) || /name="robots"/.test(head)) return head;
+  return head.replace(/<\/title>/, '</title>\n<meta name="robots" content="noindex, follow" />');
+}
+
+
+/**
+ * Stop the WordPress-era scripts from blocking the first paint (2026-09-27).
+ *
+ * jQuery, jQuery Migrate, the custom-tabs plugin and the Elementor bundles
+ * were plain <script src> tags, so the browser stopped rendering at each one
+ * (mobile FCP 3.6 s). No inline script on any page of this site uses jQuery at
+ * parse time — they are config objects and vanilla widget code — so every
+ * external script can take `defer`: same order, after parsing, before
+ * DOMContentLoaded. Two are removed outright: the custom-tabs plugin, whose
+ * tabs are rebuilt in src/lib/product-tabs.js, and WordPress's emoji script,
+ * which rewrites characters into unsized <img> tags this site has no CSS for.
+ */
+export function deferScripts(html) {
+  if (!html) return html;
+  return html
+    .replace(/<script\b[^>]*\bsrc="[^"]*custom-tabs-public\.js[^"]*"[^>]*><\/script>\s*/g, '')
+    .replace(/<script[^>]*\bsrc="[^"]*wp-emoji-release[^"]*"[^>]*><\/script>\s*/g, '')
+    .replace(/<script id="wp-emoji-settings"[\s\S]*?<\/script>\s*/g, '')
+    .replace(/<script type="module">(?:(?!<\/script>)[\s\S])*?wp-emoji-settings[\s\S]*?<\/script>\s*/g, '')
+    .replace(/<script\b(?![^>]*\b(?:defer|async|type="module")\b)([^>]*\bsrc="[^"]+"[^>]*)>/g, '<script defer$1>');
+}
+
+
+/**
+ * Drop stylesheets that match nothing on the page (2026-09-27).
+ *
+ * Eighteen stylesheets blocked the first paint on the home page. Chrome's CSS
+ * coverage over /, a product page, a city page and /cart/ showed these
+ * matching **zero** rules: the icon font (75 KB), the Gutenberg block library
+ * (42 KB), WooCommerce's own sheet (57 KB) and its Blocks sheet (14 KB) away
+ * from the cart, the custom-tabs plugin (its tabs are rebuilt), the brands
+ * sheet, the classic-theme shim, Elementor's sticky sheet, and PhotoSwipe's
+ * two sheets (the gallery is rebuilt, so its lightbox never opens).
+ *
+ * `@font-face` declarations count as unused in coverage, so fbj-fonts.css and
+ * the Elementor per-post sheets are deliberately NOT in this list.
+ */
+const DEAD_EVERYWHERE = [
+  'icons.css', 'gutenberg-blocks.css', 'custom-tabs-public.css', 'brands.css',
+  'classic-themes.min.css', 'sticky.min.css', 'photoswipe.min.css', 'default-skin.min.css',
+];
+// WooCommerce's own stylesheets. Dropping these off the shop templates reflowed
+// the product and category pages (measured: the category page grew 1,225px), so
+// every route built from a WooCommerce template keeps them — the saving is for
+// the home page, the city pages, the blog and the plain content pages, which is
+// where the traffic actually lands.
+const DEAD_OFF_SHOP = ['woocommerce.css', 'wc-blocks.css', 'packages-style.css', 'select2.css'];
+const SHOP_ROUTES = new Set(['/cart/', '/checkout/', '/my-account/', '/my-account/lost-password/', '/order-confirmed/', '/shop/', '/search/']);
+const isShopRoute = (route) => SHOP_ROUTES.has(route) || /^\/(product|product-category|product-tag)\//.test(route || '');
+
+export function dropUnusedStylesheets(html, route) {
+  if (!html) return html;
+  const dead = isShopRoute(route) ? DEAD_EVERYWHERE : [...DEAD_EVERYWHERE, ...DEAD_OFF_SHOP];
+  return html.replace(/<link\b[^>]*\bhref=["']([^"']+)["'][^>]*>\s*/gi, (tag, href) => {
+    if (!/stylesheet/i.test(tag)) return tag;
+    const file = href.split('/').pop().split('?')[0];
+    return dead.includes(file) ? '' : tag;
+  });
+}
