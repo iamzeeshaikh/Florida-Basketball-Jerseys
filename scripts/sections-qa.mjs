@@ -26,12 +26,53 @@ import { chromium } from 'playwright';
 
 const PORT = 4399;
 const BASE = `http://127.0.0.1:${PORT}`;
+/* ── Start the QA server, and prove it is OURS ───────────────────────────────
+ *
+ * This used to spawn and sleep 900ms. Two ways that went wrong, and both read
+ * as a broken page rather than a broken harness:
+ *
+ *   • under load the sleep expired before the server bound, and the first
+ *     navigation died on ERR_CONNECTION_REFUSED;
+ *   • a crashed earlier run leaves a server listening on 4399, the new spawn
+ *     fails to bind, and the harness then tests whatever that stale process is
+ *     serving — an older dist/, or nothing once it exits mid-run. That is how
+ *     one flake cascades into a run of them.
+ *
+ * So: refuse to start if the port is already taken, then poll until the child
+ * we spawned answers, and fail loudly if it exits instead.
+ */
+for (let i = 0; ; i++) {
+  let taken = true;
+  try { await fetch(`${BASE}/`); } catch { taken = false; }
+  if (!taken) break;
+  // A previous run's kill() is asynchronous, so back-to-back runs find the port
+  // still held for a moment. Give it a few seconds before calling it a squatter.
+  if (i >= 30) {
+    console.error(`something is still listening on ${BASE} — kill it first `
+      + '(pkill -f scripts/serve.mjs); this harness must test the server it starts');
+    process.exit(1);
+  }
+  await new Promise((r) => setTimeout(r, 100));
+}
+
 const server = spawn(process.execPath, ['scripts/serve.mjs'], {
   cwd: process.cwd(),
   env: { ...process.env, PORT: String(PORT) },
   stdio: 'ignore',
 });
-await new Promise((r) => setTimeout(r, 900));
+for (let i = 0; ; i++) {
+  if (server.exitCode !== null) {
+    console.error(`scripts/serve.mjs exited with ${server.exitCode} before answering`);
+    process.exit(1);
+  }
+  try { await fetch(`${BASE}/`); break; } catch { /* not up yet */ }
+  if (i >= 150) { console.error(`${BASE} never answered`); server.kill(); process.exit(1); }
+  await new Promise((r) => setTimeout(r, 100));
+}
+// A crash below must not leave the port held for the next run.
+for (const ev of ['uncaughtException', 'unhandledRejection']) {
+  process.on(ev, (e) => { server.kill(); console.error(e); process.exit(1); });
+}
 
 const results = [];
 const ok = (n, c, extra = '') => results.push([c ? 'PASS' : 'FAIL', n, extra]);
