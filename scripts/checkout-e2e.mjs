@@ -74,11 +74,25 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
   await noScroll('/product/blue-basketball-jersey/');
   check(`${label} product page states 1–2 weeks`,
     (await page.locator('.fbj-buy__facts').innerText()).includes('1–2 weeks'));
-  check(`${label} product page has no card logos`,
-    (await page.locator('.fbj-buy__trust').innerHTML()).match(/payments\.png|payment-image|secure-icons/) === null);
-  check(`${label} product page keeps the DMCA badge`,
-    (await page.locator('.fbj-buy__trust img').count()) === 1
-    && /dmca/i.test(await page.locator('.fbj-buy__trust img').first().getAttribute('src')));
+  /* Payment moved online on 2026-09-24 (owner): the invoice raised after proof
+   * approval is paid by PayPal or by card, so the card / PayPal / SSL badges
+   * the theme shipped are true again and are EXPECTED. These two checks still
+   * asserted the pre-2026-09-24 position — "no card logos", "exactly one badge,
+   * the DMCA one" — and had been failing at all four widths ever since. The
+   * same inversion scripts/check-build.mjs already carries. */
+  const trust = await page.locator('.fbj-buy__trust').innerHTML();
+  for (const badge of ['payments', 'payment-image', 'secure-icons', 'dmca']) {
+    check(`${label} product page keeps the ${badge} trust badge`, trust.includes(badge));
+  }
+
+  /* The rush invitation, in the hero, under the turnaround chip. Swept off all
+   * 42 product pages on 2026-09-19 with nothing to notice; the owner takes
+   * rush orders and cannot commit to a number of days, so the hedge is part of
+   * the assertion. */
+  const rush = await page.locator('.fbj-buy__rush').innerText();
+  check(`${label} product page offers rush orders`, /we do take rush orders/i.test(rush), rush);
+  check(`${label} the rush offer promises no number of days`,
+    !/\d+\s*(?:hours?|days?|weeks?)/i.test(rush), rush);
 
   // 2. set a quantity that lands in a discount tier, then add to cart
   await page.fill('.fbj-qty__input', '48');
@@ -170,14 +184,18 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
   check(`${label} the cart is emptied`,
     (await page.evaluate(() => localStorage.getItem('fbj_cart'))) === '[]');
   const payStep = await page.locator('[data-fbj-pay-step]').innerText();
-  check(`${label} the PayPal wording is used`, payStep.toLowerCase().includes('paypal invoice'), payStep);
+  /* The wording changed with the 2026-09-24 move to online payment: the step
+   * now reads "You pay the invoice … by PayPal or card". This matched the old
+   * literal "PayPal invoice" and had been failing since. */
+  check(`${label} the PayPal wording is used`,
+    /you pay the invoice/i.test(payStep) && /paypal or card/i.test(payStep), payStep);
   check(`${label} the confirmation never offers a bank transfer`,
     !/bank[\s-]?transfer/i.test(await page.locator('#order-confirmed').innerText()));
   /* The invoice is raised AFTER the proof is approved, so its step belongs
    * between approval and production -- the same order as the buyer's email. */
   const stepOrder = await page.$$eval('.fbj-oc__steps li', (els) => els.map((e) => e.innerText));
   const iApprove = stepOrder.findIndex((t) => /You approve the design/i.test(t));
-  const iInvoice = stepOrder.findIndex((t) => /PayPal invoice/i.test(t));
+  const iInvoice = stepOrder.findIndex((t) => /You pay the invoice/i.test(t));
   const iProd = stepOrder.findIndex((t) => /Production takes 1 to 2 weeks/i.test(t));
   check(`${label} the PayPal step sits between approval and production`,
     iApprove >= 0 && iInvoice === iApprove + 1 && iProd > iInvoice, { iApprove, iInvoice, iProd });

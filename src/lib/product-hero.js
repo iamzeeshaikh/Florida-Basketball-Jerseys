@@ -163,9 +163,16 @@ const SIZE_RANGE = {
  * the site used to print — jerseys 7–14 business days, uniform sets 10–16,
  * reversibles 12–18, blanks 5–10 — described a scheduling model that does not
  * exist; production is in Sialkot and it does not run at four different
- * speeds. There is no rush or expedited service at any price, so nothing here
- * offers one. A fixed date is still worth telling us: we work backward from it
- * and say whether it is achievable.
+ * speeds.
+ *
+ * Rush orders DO exist (owner, 2026-09-28: "rush line likhi hai to likhi
+ * rehne den hum rush bh karte hen lekin make sure nahi k kitne din lagte
+ * hen"). What the owner cannot commit to is a number of days, so the rush
+ * line is an invitation to name a date and be told what is possible — never a
+ * second window, never a fee. The one window quoted on the page stays the
+ * standard one. scripts/check-build.mjs forbids a rush sentence that carries a
+ * day or week count, a percentage or a fee, which is the thing that must never
+ * come back.
  *
  * productContent[slug].production is deliberately not read any more. It is
  * left in the data file untouched (removing 42 objects to change one sentence
@@ -174,6 +181,11 @@ const SIZE_RANGE = {
  */
 export const TURNAROUND_CHIP = '1&ndash;2 weeks';
 export const TURNAROUND_SENTENCE = '1 to 2 weeks after you approve the design';
+
+/** The rush invitation, in one place so the hero, the specification tab and
+ *  the checkout cannot drift apart. No number and no fee, by design. */
+export const RUSH_INVITE = 'Need them sooner? We do take rush orders \u2014 tell us your date '
+  + 'and we will confirm what is possible before you order.';
 
 /** "Adult S–5XL, Youth XS–XL" — the ranges this product's charts cover.
  *  Exported because the specification table states the same fact, and two
@@ -216,6 +228,7 @@ const I = {
   truck: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 10h4l3 3v3h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="18" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h5l-1 8 8-12h-5l1-8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   zoom: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
 };
 
@@ -283,7 +296,8 @@ function facts(slug) {
   ].filter(Boolean);
   return `<ul class="fbj-buy__facts">${items.map(([icon, text]) => `
           <li>${icon}<span>${text}</span></li>`).join('')}
-        </ul>`;
+        </ul>
+        <p class="fbj-buy__rush">${I.bolt}<span><strong>Need them sooner?</strong> We do take rush orders &mdash; tell us your date and we&rsquo;ll confirm what&rsquo;s possible before you order.</span></p>`;
 }
 
 function description(short) {
@@ -451,6 +465,13 @@ export function quickAnswers(slug, title) {
         + 'fastest thing you can do is name one person to sign the proof off. '
         + 'Tell us the date the kit is needed and we will work backward from it and say '
         + 'plainly whether it is achievable.',
+    },
+    {
+      q: 'Can you make them faster?',
+      a: 'Sometimes, yes \u2014 we do take rush orders. We will not put a number on a rush '
+        + 'window before we have looked at the schedule, so tell us the date the kit is '
+        + 'needed and we will confirm what is possible before you order. Standard production '
+        + 'stays 1 to 2 weeks after you approve the design.',
     },
     {
       q: 'Is the design free?',

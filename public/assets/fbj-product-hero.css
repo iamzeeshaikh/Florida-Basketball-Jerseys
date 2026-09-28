@@ -237,6 +237,19 @@
 .fbj-buy__facts svg { width: 20px; height: 20px; flex: 0 0 auto; color: var(--ph-orange); }
 .fbj-buy__facts strong { color: var(--ph-navy); }
 
+/* Rush orders are real; a rush TURNAROUND is not something we can promise, so
+   this sits under the turnaround chip as an invitation rather than a second
+   window. Deliberately quieter than the facts box above it. */
+.fbj-buy__rush {
+  display: flex; align-items: flex-start; gap: 9px;
+  margin: -6px 0 14px; padding: 11px 13px;
+  border: 1px solid rgba(244, 112, 10, 0.28); border-radius: 12px;
+  background: rgba(244, 112, 10, 0.06);
+  font-size: 13px; line-height: 1.45; color: #3D566F;
+}
+.fbj-buy__rush svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--ph-orange); }
+.fbj-buy__rush strong { color: var(--ph-navy); }
+
 /* description */
 .fbj-buy__desc { margin-bottom: 14px; }
 .fbj-buy__desc-text {

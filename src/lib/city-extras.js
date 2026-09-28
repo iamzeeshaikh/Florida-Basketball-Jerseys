@@ -104,7 +104,7 @@ export function extraFaqs(loc) {
       `Two to three weeks from the day you approve the proof, and the proof itself usually takes a day or two.`,
       `Budget two to three weeks of production after proof approval, plus a day or two for the proof round.`,
       `Production runs two to three weeks once the proof is signed off; the proof normally comes back the next working day.`,
-    ]) + ` Shipping to ${city} is free and does not add to that window. If a season opener or a tournament fixes your date, say so on the form and we will tell you plainly whether it can be met.` });
+    ]) + ` Shipping to ${city} is free and does not add to that window. If a season opener or a tournament fixes your date, say so on the form and we will tell you plainly whether it can be met. We do take rush orders as well — give us the date and we will confirm what is possible before you order.` });
 
   if (climate) {
     pool.push({ w: 10, q: `Which fabric holds up best in ${city}?`,

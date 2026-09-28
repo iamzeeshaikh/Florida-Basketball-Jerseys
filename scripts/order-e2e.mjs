@@ -96,7 +96,7 @@ const GOOD = {
   name: 'Test Coach', email: 'coach@example.com', phone: '407-555-0100',
   address_1: '4820 S. Orange Ave', address_2: 'Suite 110', city: 'Orlando',
   state: 'FL', postcode: '32806', country: 'US',
-  payment_method: 'cod', needed_by: '2026-11-01', notes: 'Navy and orange, roster attached.',
+  payment_method: 'paypal', needed_by: '2026-11-01', notes: 'Navy and orange, roster attached.',
   page_url: 'https://floridabasketballjerseys.com/checkout/',
 };
 
@@ -122,27 +122,22 @@ check('buyer email never mentions a card charge', !/card is charged\b(?! at any 
 
 /* ── The order email has to lead with the payment method ────────────────────
  *
- * It is the line that decides what the office does next: nothing at all for
- * cash on delivery, or raise a PayPal invoice by hand once the proof comes
- * back approved. Buried under the address it gets missed, so it is the first
- * row of the table and the first line of the plain-text part.
+ * It is the line that decides what the office does next: raise a PayPal
+ * invoice by hand once the proof comes back approved. Buried under the address
+ * it gets missed, so it is the first row of the table and the first line of the
+ * plain-text part.
+ *
+ * Cash on delivery was the OTHER method until 2026-09-24, when the owner moved
+ * payment online and api/order.js dropped it. This harness still placed its
+ * happy-path order as `payment_method: 'cod'`, so every run since then died on
+ * "Please choose how you would like to pay" before reaching a single
+ * assertion. The fixture is PayPal now, and the withdrawn method is guarded
+ * the same way bank transfer is, in the rejection cases below.
  */
-check('owner email leads with PAYMENT: Cash on delivery',
-  /\n\nPAYMENT: Cash on delivery\n/.test(mails[0] || ''), (mails[0] || '').slice(0, 300));
-check('cash orders never mention an invoice to the buyer',
-  !/invoice/i.test(mails[1] || ''));
-{
-  const body = mails[1] || '';
-  const driver = body.indexOf('You pay cash to the driver');
-  const ship = body.indexOf('Free shipping to any address');
-  check('cash: paying the driver comes after shipping', driver > ship && ship > 0, { driver, ship });
-}
-
-const cashMails = mails.length;
 const pp = await post({ ...GOOD, payment_method: 'paypal' });
 check('a PayPal order is accepted', pp.code === 200, pp.body);
 check('the response names the method PayPal', pp.body?.payment === 'PayPal', pp.body);
-const [ppOwner, ppBuyer] = mails.slice(cashMails);
+const [ppOwner, ppBuyer] = mails.slice(2);
 check('owner email leads with PAYMENT: PayPal — invoice after proof approval',
   /\n\nPAYMENT: PayPal \u2014 invoice after proof approval\n/.test(ppOwner || ''),
   (ppOwner || '').slice(0, 300));
@@ -176,6 +171,9 @@ const cases = [
   // could not be sent; an old tab still holding the page must not place one.
   ['bank transfer is no longer a payment method', { ...GOOD, payment_method: 'bank-transfer' }, 400],
   ['a card is not a payment method', { ...GOOD, payment_method: 'card' }, 400],
+  /* Cash on delivery was withdrawn on 2026-09-24 when payment moved online.
+   * An old tab still holding the checkout must not be able to place one. */
+  ['cash on delivery is no longer a payment method', { ...GOOD, payment_method: 'cod' }, 400],
 ];
 for (const [name, fields, code] of cases) {
   const res = await post(fields);

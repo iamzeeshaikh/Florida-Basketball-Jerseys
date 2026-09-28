@@ -47,7 +47,7 @@
 import { FABRICS } from './product-render.js';
 import productContent from '../data/product-content.json';
 import { priceOf, money, tierRows, MINIMUM_PIECES } from './prices.js';
-import { sizeRanges, TURNAROUND_SENTENCE } from './product-hero.js';
+import { sizeRanges, TURNAROUND_SENTENCE, RUSH_INVITE } from './product-hero.js';
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -128,7 +128,7 @@ function specRows(slug) {
       + `${money(t[3].price)} from 48, ${money(t[4].price)} from 100`]);
   }
 
-  rows.push(['Production time', `${TURNAROUND_SENTENCE}. There is no rush service at any price.`]);
+  rows.push(['Production time', `${TURNAROUND_SENTENCE}. ${RUSH_INVITE}`]);
   rows.push(['Design and proofing', 'Free, with unlimited revisions. Nothing is produced until you approve the digital proof.']);
   rows.push(['Shipping', 'Free to every address in every city in Florida.']);
   rows.push(['Payment', 'Online — a PayPal invoice we email you after you approve your proof. No card is taken on this site.']);

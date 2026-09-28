@@ -26,7 +26,7 @@ const pages = [];
 })(DIST);
 
 const problems = [];
-const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0, noMinimum: 0, tierTables: 0, oldWindow: 0, deadWp: 0 };
+const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0, noMinimum: 0, tierTables: 0, oldWindow: 0, rushInvite: 0, deadWp: 0 };
 
 /* ── The $4.00 placeholder ───────────────────────────────────────────────────
  *
@@ -56,14 +56,25 @@ const TIERS = [
   { min: 48, off: 0.15 }, { min: 100, off: 0.20 },
 ];
 
-/* ── Turnaround: one window, and no rush offer ───────────────────────────────
+/* ── Turnaround: one published window, and no rush FIGURE ────────────────────
  *
  * The owner settled this on 2026-09-19: production is 1 to 2 weeks after the
- * customer approves the design, for everything the site sells, and there is no
- * rush or expedited service at any price. Before that the site printed a
- * per-garment ladder — jerseys 7–14 business days, uniform sets 10–16,
- * reversibles 12–18, blanks 5–10, plus a per-quantity table running to 18–25 —
- * in roughly 190 places across hand-written prose on 111 pages.
+ * customer approves the design, for everything the site sells. Before that the
+ * site printed a per-garment ladder — jerseys 7–14 business days, uniform sets
+ * 10–16, reversibles 12–18, blanks 5–10, plus a per-quantity table running to
+ * 18–25 — in roughly 190 places across hand-written prose on 111 pages.
+ *
+ * On 2026-09-28 the owner corrected the other half of it: "rush line likhi hai
+ * to likhi rehne den hum rush bh karte hen lekin make sure nahi k kitne din
+ * lagte hen". Rush orders ARE taken. What cannot be committed to is a number
+ * of days — so the 2026-09-19 sweep that deleted the word "rush" was wrong,
+ * and this file used to enforce that mistake.
+ *
+ * What is forbidden now is narrower and is the thing that actually misleads a
+ * buyer: a rush sentence carrying a turnaround FIGURE (a day or week count),
+ * a FEE, or a "X days / X% faster" claim. The invitation itself — "we do take
+ * rush orders, tell us your date and we will confirm what is possible" — is
+ * required copy, asserted further down on every product page.
  *
  * Prose that long cannot be find-and-replaced: a blind swap produces "most
  * jerseys run 1 to 2 weeks, uniform sets 10 to 16" and contradicts itself. It
@@ -80,11 +91,49 @@ const OLD_WINDOW = [
   [new RegExp(`\\b14\\s*(?:to|[–—-])\\s*18${DAYS}`, 'i'), 'the old 14–18 window'],
   [new RegExp(`\\b18\\s*(?:to|[–—-])\\s*25${DAYS}`, 'i'), 'the old 18–25 window'],
   [/\b(?:seven to fourteen|ten to sixteen|twelve to eighteen|five to ten)\s+(?:business\s+)?days?\b/i, 'a spelt-out old window'],
-  [/\brush\s+(?:order|orders|charge|fee|fees|service|production|processing|available)\b/i, 'a rush offer'],
-  [/\b(?:rush|expedited|expedite)\s+(?:is\s+)?available\b/i, 'a rush offer'],
-  [/\bexpedited?\b/i, '"expedited"'],
-  [/\bcompressed timeline\b/i, 'a compressed-timeline (rush by another name) offer'],
 ];
+
+/* ── A rush order may be offered. A rush NUMBER may not ──────────────────────
+ *
+ * Every pattern below is a rush word and a promise in the SAME sentence —
+ * `[^.!?]` is what keeps it inside one, so "…1 to 2 weeks after you approve
+ * the design. Need them sooner? We do take rush orders…" is the intended copy
+ * and passes, while "rush orders ship in 5 days" and "a $25 rush fee applies"
+ * do not. That is also the house rule the copy follows: the rush invitation is
+ * written BEFORE the standard window in a passage, never after it, so no
+ * sentence ever has a week count sitting next to the word rush.
+ *
+ * Both directions are checked. "rush in 5 days" and "5 days on a rush" are the
+ * same promise, and only one of them reads left to right.
+ */
+const RUSH = '(?:rush|expedit(?:e|ed|ing)|priority\\s+(?:service|production)|fast[- ]track)';
+// A count with the unit that turns it into a promise. "18–25 kg" is a size
+// chart; "18-25 days" is a commitment. Spelt-out numbers included, because
+// "five days" is the form a hand-written passage uses.
+const COUNT = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fourteen|twenty)'
+  + '\\s*(?:to|or|[–—-])?\\s*(?:\\d+|two|three|four|five|six|seven|eight|nine|ten)?\\s*'
+  + '(?:business\\s+|working\\s+|calendar\\s+)?(?:hours?|days?|weeks?)\\b';
+// Money, in the forms this site would write it. A decimal price self-terminates
+// on its own dot, so `\$\s?\d` is deliberately the only numeric form here.
+const FEE = '(?:fee|fees|surcharge|surcharges|upcharge|extra charge|extra cost|'
+  + 'additional charge|additional cost|\\$\\s?\\d)';
+
+const RUSH_PROMISE = [
+  [new RegExp(`${RUSH}[^.!?]{0,80}?${COUNT}`, 'i'), 'a rush turnaround figure'],
+  [new RegExp(`${COUNT}[^.!?]{0,60}?${RUSH}`, 'i'), 'a rush turnaround figure'],
+  [new RegExp(`${RUSH}[^.!?]{0,80}?${FEE}`, 'i'), 'a rush fee'],
+  [new RegExp(`${FEE}[^.!?]{0,60}?${RUSH}`, 'i'), 'a rush fee'],
+  [/\b\d+\s*%[^.!?]{0,40}?\b(?:faster|quicker|sooner|earlier)\b/i, 'a percentage speed-up claim'],
+  [new RegExp(`${COUNT}[^.!?]{0,30}?\\b(?:faster|quicker|sooner|earlier)\\b`, 'i'),
+    'an "X days faster" claim'],
+];
+
+/** The rush invitation itself, which every product page must carry. It is an
+ *  invitation to ask, so "we do take rush orders" on its own is not enough —
+ *  a bare "rush available" over-promises exactly the thing the owner cannot
+ *  commit to. The confirm-before-you-order half is the point. */
+const RUSH_INVITE_VISIBLE = /we do take rush orders/i;
+const RUSH_INVITE_HEDGE = /confirm what(?:'|’|&rsquo;|&#39;)?s possible|confirm what is possible/i;
 
 /* "business days" is still a true and useful unit for the claims SLA, the
  * refund-processing window and the carrier's investigation. It is never again
@@ -201,11 +250,12 @@ for (const file of pages) {
   /* ── Turnaround and rush claims ──────────────────────────────────────────
    * Read off the flattened text, because half of these lived inside table
    * cells and <strong> tags where a pattern over raw HTML walks past them. */
-  for (const [re, what] of OLD_WINDOW) {
+  for (const [re, what] of [...OLD_WINDOW, ...RUSH_PROMISE]) {
     const at = flat.search(re);
     if (at < 0) continue;
-    // Saying plainly that we do NOT sell a rush service is the point, not a
-    // breach of it. /terms-of-service/ carries exactly one such sentence.
+    // Saying plainly that we do NOT put a number on a rush is the point, not a
+    // breach of it: "we will not put a number on a rush window" is the sentence
+    // the copy actually uses, and /terms-of-service/ carries its own.
     if (/\b(?:no|not|never|cannot|do not|does not|don't)\b[^.]{0,40}$/i.test(flat.slice(Math.max(0, at - 60), at))) {
       continue;
     }
@@ -345,6 +395,44 @@ for (const file of pages) {
     }
     // The one window, on the page that sells the garment.
     if (!TURNAROUND.test(html)) problems.push(`${route} — does not state the 1–2 week turnaround`);
+
+    /* ── The rush invitation ────────────────────────────────────────────────
+     * The mirror of RUSH_PROMISE: that forbids a rush figure, this requires
+     * the rush offer to be on the page at all. It was swept off all 42 product
+     * pages on 2026-09-19 on the false belief that no such service existed,
+     * and nothing failed — so it is asserted by absence, per surface.
+     *
+     * Per surface matters: the design tool renders on every product page and
+     * carries its own copy of the line, so a whole-page text search stays
+     * green while the hero, the specification tab and the Quick Answers all
+     * lose it. Each of the three places a buyer weighs the date is named.
+     *
+     * The hedge is part of the assertion. A bare "rush available" promises the
+     * one thing the owner cannot commit to — a date. */
+    const rushSurfaces = [
+      ['the hero, under the turnaround chip',
+        /<p class="fbj-buy__rush">[\s\S]{0,400}?we do take rush orders/i.test(html)],
+      ['the specification tab\'s Production time row',
+        /<th scope="row">Production time<\/th><td>[^<]{0,400}?rush orders/i.test(html)],
+      ['the Quick Answers block',
+        /<dt>Can you make them faster\?<\/dt>/.test(html)],
+    ];
+    for (const [where, ok] of rushSurfaces) {
+      if (!ok) problems.push(`${route} — no rush-order invitation in ${where}; the owner takes them`);
+    }
+    if (rushSurfaces.every(([, ok]) => ok)) stat.rushInvite++;
+    if (RUSH_INVITE_VISIBLE.test(flat) && !RUSH_INVITE_HEDGE.test(flat)) {
+      problems.push(`${route} — offers rush orders without "we'll confirm what's possible"; `
+        + 'a bare rush offer promises a turnaround the owner cannot commit to');
+    }
+    /* The visible Quick Answer and the FAQPage answer are the same object in
+     * src/lib/product-hero.js, so they cannot drift — asserted anyway, because
+     * "they come from one source" is exactly what was true of the price before
+     * the pricing pass proved otherwise. */
+    if (/Can you make them faster\?/.test(html)
+        && !/"name":"Can you make them faster\?"/.test(html)) {
+      problems.push(`${route} — the rush answer is visible but not in the FAQPage markup`);
+    }
 
     /* ── The six quick-info tiles ────────────────────────────────────────────
      *
@@ -672,8 +760,32 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
     for (const [re, what] of PAYPAL_GATEWAY) {
       if (re.test(raw)) problems.push(`${file} — carries ${what}; money is taken only after the proof is approved`);
     }
+    /* llms.txt and the checkout template are the two surfaces the page loop
+     * never sees, and both talk about dates: llms.txt is what an assistant
+     * quotes back to a buyer, and the checkout template is the panel that is
+     * re-hydrated from JSON so the built /checkout/ HTML proves nothing. A rush
+     * figure invented in either is a promise nobody on this site made. */
+    for (const [re, what] of RUSH_PROMISE) {
+      const at = text.search(re);
+      if (at < 0) continue;
+      if (/\b(?:no|not|never|cannot|do not|does not|don't)\b[^.]{0,40}$/i.test(text.slice(Math.max(0, at - 60), at))) continue;
+      problems.push(`${file} — ${what}: "${text.slice(Math.max(0, at - 40), at + 70).trim()}"`);
+    }
   }
   console.log(`  pages offering bank transfer: ${bank} of ${surfaces.length} surfaces`);
+
+  /* Required, not merely permitted. The needed-by date field is where a buyer
+   * with a deadline is standing, and llms.txt is the copy an assistant repeats;
+   * both lost the rush line in the 2026-09-19 sweep without anything failing. */
+  for (const [file, needle, what] of [
+    [path.join(DIST, 'llms.txt'), /rush orders are taken/i, 'llms.txt'],
+    [path.join(DIST, 'assets/cart-templates.json'), /we do take rush orders/i,
+      "the checkout template's needed-by helper text"],
+  ]) {
+    if (!needle.test(fs.readFileSync(file, 'utf8'))) {
+      problems.push(`${what} — does not mention that rush orders are taken`);
+    }
+  }
 }
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -689,6 +801,7 @@ console.log(`  $4.00 placeholders   : ${stat.placeholderPrice}`);
 console.log(`  products priced 3 ways: ${stat.pricedPages}`);
 console.log(`  tier tables correct  : ${stat.tierTables}`);
 console.log(`  "no minimum" claims  : ${stat.noMinimum}`);
+console.log(`  rush invitation      : ${stat.rushInvite} product pages`);
 
 /* ── Inbound links to the pages Google would not index ───────────────────────
  *

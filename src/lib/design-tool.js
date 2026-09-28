@@ -110,9 +110,11 @@ const FITS = [
 
 const QTY = [10, 12, 15, 20, 24, 30, 48, 100];
 
-/* No rush option, at any price. The owner settled turnaround on 2026-09-19 as
- * one window — 1 to 2 weeks after approval — and offering to beat it here
- * would contradict every other page on the site. */
+/* Not a rush CHIP. The owner settled turnaround on 2026-09-19 as one window —
+ * 1 to 2 weeks after approval — and on 2026-09-28 confirmed that rush orders
+ * are taken but that no number of days can be promised for one. So rush is an
+ * invitation next to the date field below, where we can answer it, and never a
+ * tick-box that quietly implies a second published window or a surcharge. */
 const EXTRAS = ['Home and away set', 'Matching shorts', 'Shooting shirts', 'Warm-up jackets', 'Coach polos', 'Player bags'];
 
 /* ── Tiles ───────────────────────────────────────────────────────────────── */
@@ -326,7 +328,8 @@ export function designTool({ ownSlug = null, headingLevel = 'h2', refererTitle =
             <label class="fbj-dt__field"><span>Phone <b aria-hidden="true">*</b></span>
               <input type="tel" name="form_fields[field_f54cfcb]" autocomplete="tel" required /></label>
             <label class="fbj-dt__field"><span>Date the kit is needed</span>
-              <input type="date" name="needed_by" /></label>
+              <input type="date" name="needed_by" />
+              <small>Need them sooner? We do take rush orders &mdash; give us the date and we&rsquo;ll confirm what&rsquo;s possible before you order.</small></label>
             <label class="fbj-dt__field"><span>Logo or artwork (optional)</span>
               <input type="file" name="form_fields[field_e4013ab][]" multiple accept="image/*,.pdf,.ai,.eps,.svg,.psd" /></label>
             <label class="fbj-dt__field fbj-dt__field--wide"><span>Anything else we should know?</span>
