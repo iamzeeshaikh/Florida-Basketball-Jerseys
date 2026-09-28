@@ -55,6 +55,17 @@ for (const slug of slugs) {
     probs.push('a rush figure or fee');
   }
   if (!/we do take rush orders/i.test(flat)) probs.push('no rush-order invitation');
+  /* The minimum, as the page states it rather than as the stepper enforces it.
+   * Until 2026-09-28 every product page printed a stat card reading "0 /
+   * Minimum order quantity / One replacement jersey or a full 50-player program
+   * order" while the stepper next to it floored at 10 — and check-build.mjs's
+   * "no minimum" guard could not see it, because the claim was one character. */
+  const moqStat = h.match(/<div class="fbj-pwb-featured-stat-val">([^<]*)<\/div>\s*<div class="fbj-pwb-featured-stat-label">Minimum order quantity<\/div>/);
+  if (!moqStat) probs.push('no "Minimum order quantity" stat card');
+  else if (moqStat[1].trim() !== '10') probs.push(`the minimum-order stat reads "${moqStat[1].trim()}", want "10"`);
+  if (/\bany\s+(?:qty|quantity)\b/i.test(flat) || /\bno\s+(?:strict\s+)?minimums?\b/i.test(flat)) {
+    probs.push('a claim that any quantity is welcome, below the 10-piece minimum');
+  }
   if (/wp-includes\/(js|css)\/dist\//.test(h.replace(/sourceURL=[^\s*]*/g,''))) probs.push('dead wp asset');
   if (probs.length) bad.push(`${slug} — ${probs.join('; ')}`); else ok++;
 }

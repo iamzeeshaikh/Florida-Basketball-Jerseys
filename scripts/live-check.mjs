@@ -15,10 +15,31 @@
  * scripts/check-build.mjs; keep the two in step.
  */
 // that was supposed to go and the copy that was supposed to arrive.
+import fs from 'node:fs';
+import path from 'node:path';
+import { SUB_TEN } from './sub-ten.mjs';
+
 const BASE = 'https://floridabasketballjerseys.com';
 const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
+/* ── The eleven RSS feeds, which are not in the sitemap ──────────────────────
+ *
+ * This sweep has carried a "no minimum" pattern since it was written and it
+ * still never saw sixty of them: it walks the sitemap, and a WordPress feed is
+ * not in it. The feeds are enumerated from the repo's own public/ tree rather
+ * than listed here, so a feed added later is fetched by default, and the count
+ * is asserted below — an enumeration that finds nothing must not read as clean.
+ */
+const feedPaths = [];
+(function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const abs = path.join(dir, e.name);
+    if (e.isDirectory()) walk(abs);
+    else if (e.name === 'index.xml') feedPaths.push(`${BASE}/${path.relative('public', path.dirname(abs))}/`);
+  }
+})('public');
 const urls = [...new Set([...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
-  .concat([`${BASE}/cart/`, `${BASE}/checkout/`, `${BASE}/order-confirmed/`, `${BASE}/llms.txt`]))];
+  .concat([`${BASE}/cart/`, `${BASE}/checkout/`, `${BASE}/order-confirmed/`, `${BASE}/llms.txt`])
+  .concat(feedPaths))];
 const DAYS = '\\s*(?:working\\s+|business\\s+)?days?\\b';
 const BANNED = [
   [new RegExp(`\\b7\\s*(?:to|[–—-])\\s*(?:10|14)${DAYS}`, 'i'), '7–10/7–14 window'],
@@ -82,7 +103,7 @@ function offence(hay, re) {
   return null;
 }
 const BD_OK = /(respond|response|answer|answered|reply|replies|claim|refund|process|investigat|enquir|inquir)/i;
-let bad = 0, checked = 0, bdSurvivors = 0, rushLive = 0, rushMissing = 0;
+let bad = 0, checked = 0, bdSurvivors = 0, rushLive = 0, rushMissing = 0, subTen = 0;
 for (const u of urls) {
   const r = await fetch(u);
   if (!r.ok) { console.log(`  ${r.status} ${u}`); bad++; continue; }
@@ -94,6 +115,19 @@ for (const u of urls) {
     if (hit === null) continue;
     console.log(`  ${u} — ${what}: "${hit}"`);
     bad++;
+  }
+  /* SUB_TEN is run WITHOUT the denial guard, unlike BANNED. A sentence may
+   * state the 10-piece minimum; it may not soften it, so there is no phrasing
+   * of "you can order fewer than ten" that a denial makes acceptable. The one
+   * shape that did need the escape hatch — free shipping's minimum order VALUE,
+   * and no setup charge at any quantity — was reworded instead, so this stays
+   * absolute and stays cheap to read. */
+  for (const [re, what] of SUB_TEN) {
+    const at = flat.search(re);
+    if (at < 0) continue;
+    console.log(`  ${u} — ${what}, below the 10-piece minimum: "${flat.slice(Math.max(0, at - 50), at + 70).trim()}"`);
+    bad++;
+    subTen++;
   }
   for (const m of flat.matchAll(/business days/gi)) {
     const around = flat.slice(Math.max(0, m.index - 150), m.index + 60);
@@ -108,8 +142,9 @@ for (const u of urls) {
    * swept off every product page on 2026-09-19 and no check noticed, because
    * every check was looking for it to be gone. The pattern is deliberately
    * anchored: /product/ and /product/page/2/ are the shop listing, which sells
-   * no single garment and states no turnaround. */
-  if (/\/product\/[^/]+\/$/.test(u)) {
+   * no single garment and states no turnaround, and /product/feed/ is an RSS
+   * document that the same pattern would otherwise claim is a product page. */
+  if (/\/product\/[^/]+\/$/.test(u) && !u.endsWith('/feed/')) {
     if (!/we do take rush orders/i.test(flat)) {
       console.log(`  ${u} — no rush-order invitation; the owner takes them`); bad++;
       rushMissing++;
@@ -139,6 +174,13 @@ for (const u of urls) {
       const hit = offence(flat, re);
       if (hit === null) continue;
       console.log(`  live checkout template — ${what}: "${hit}"`);
+      bad++;
+    }
+    for (const [re, what] of SUB_TEN) {
+      const at = flat.search(re);
+      if (at < 0) continue;
+      console.log(`  live checkout template — ${what}, below the 10-piece minimum: `
+        + `"${flat.slice(Math.max(0, at - 50), at + 70).trim()}"`);
       bad++;
     }
     const declared = [...checkout.matchAll(/data-fbj-payment-method="([^"]*)"/g)].map((m) => m[1]);
@@ -180,7 +222,13 @@ for (const u of urls) {
   }
 }
 
-console.log(`\n${checked} live URLs checked, ${bad} problem(s); ${bdSurvivors} legitimate "business days" SLA mentions`);
+if (feedPaths.length < 11) {
+  console.log(`  only ${feedPaths.length} RSS feeds enumerated from public/, expected 11`);
+  bad++;
+}
+
+console.log(`\n${checked} live URLs checked (${feedPaths.length} of them RSS feeds), ${bad} problem(s); `
+  + `${bdSurvivors} legitimate "business days" SLA mentions, ${subTen} sub-ten claim(s)`);
 console.log(`rush invitation live on ${rushLive} product pages, missing on ${rushMissing}`);
 console.log('order-confirmed in sitemap:', sm.includes('/order-confirmed/'));
 

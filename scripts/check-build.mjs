@@ -26,7 +26,7 @@ const pages = [];
 })(DIST);
 
 const problems = [];
-const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0, noMinimum: 0, tierTables: 0, oldWindow: 0, rushInvite: 0, deadWp: 0 };
+const stat = { pages: pages.length, imgs: 0, wrapped: 0, emptyAlt: 0, noLoading: 0, faq: 0, crumbs: 0, british: 0, inlineFontImport: 0, placeholderPrice: 0, pricedPages: 0, noMinimum: 0, subTen: 0, tierTables: 0, oldWindow: 0, rushInvite: 0, deadWp: 0 };
 
 /* ── The $4.00 placeholder ───────────────────────────────────────────────────
  *
@@ -47,6 +47,9 @@ const BRITISH = /\b(colour\w*|fibre\w*|programme\w*|centre\w*|customis\w*|organi
 // "no minimum" in any spelling, including the "no strict minimum" the FAQ page
 // used, which the first pass of the rewrite walked straight past.
 const NO_MINIMUM = /no\s+(?:strict\s+)?minimums?\b/i;
+
+// The family NO_MINIMUM turned out to be. Shared with scripts/live-check.mjs.
+import { SUB_TEN } from './sub-ten.mjs';
 
 // The tiers the price card, the stepper and the cart all use. Written out here
 // rather than imported so this file checks the SHIPPED numbers rather than
@@ -226,6 +229,8 @@ for (const file of pages) {
   // all 42 product pages because no pattern could see across the markup.
   const flat = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  /* NO_MINIMUM is the original phrase check; SUB_TEN is the family it turned
+   * out to be. Both run, so the counter below still means what it meant. */
   if (NO_MINIMUM.test(flat)) {
     stat.noMinimum++;
     if (problems.length < 12) {
@@ -233,6 +238,26 @@ for (const file of pages) {
       problems.push(`${route} — still claims "${flat.slice(Math.max(0, at - 30), at + 50).trim()}"`);
     }
   }
+  for (const [re, what] of SUB_TEN) {
+    const at = flat.search(re);
+    if (at < 0) continue;
+    stat.subTen++;
+    if (problems.length < 24) {
+      problems.push(`${route} — ${what}, which invites an order below the 10-piece minimum: `
+        + `"${flat.slice(Math.max(0, at - 50), at + 70).trim()}"`);
+    }
+  }
+  /* /about/'s spec table gave "Order minimum" the value "None" — one word, in
+   * its own cell, next to a note that had already been corrected to say ten.
+   * Asserted by absence rather than left to the prose patterns. */
+  if (route === '/about/') {
+    const row = html.match(/<span class="fbj-ab-stat-label">Order minimum<\/span>\s*<div class="fbj-ab-stat-val">([^<]*)</);
+    if (!row) problems.push('/about/ — no "Order minimum" row in the spec table');
+    else if (!/\b10\b|\bten\b/i.test(row[1])) {
+      problems.push(`/about/ — the "Order minimum" row reads "${row[1].trim()}", which does not state ten`);
+    }
+  }
+
   // The user asked for this word never to appear on the site.
   if (/configurator/i.test(html)) problems.push(`${route} — says "configurator"`);
 
@@ -451,6 +476,26 @@ for (const file of pages) {
     for (const [label, want] of [['Production', '1–2'], ['Minimum Order', '10'], ['Design Fee', 'Free']]) {
       const got = tile(label);
       if (got !== want) problems.push(`${route} — the "${label}" tile reads ${got === null ? 'nothing' : `"${got}"`}, expected "${want}"`);
+    }
+
+    /* ── The other minimum on the page, in the stat column ──────────────────
+     *
+     * "Why School Programs Choose Us" printed three figures: 24h, $0 and — on
+     * all 42 pages from the migration until 2026-09-28 — a 0 labelled
+     * "Minimum order quantity", noted as "One replacement jersey or a full
+     * 50-player program order". A one-character claim is invisible to every
+     * prose pattern, including SUB_TEN's, the moment the words around it are
+     * reworded, so the value is asserted directly. Found by its own label, for
+     * the same reason the tiles are: all three cards share these classes. */
+    const moqStat = html.match(/<div class="fbj-pwb-featured-stat-val">([^<]*)<\/div>\s*<div class="fbj-pwb-featured-stat-label">Minimum order quantity<\/div>\s*<div class="fbj-pwb-featured-stat-note">([^<]*)<\/div>/);
+    if (!moqStat) problems.push(`${route} — no "Minimum order quantity" stat card`);
+    else {
+      if (moqStat[1].trim() !== '10') {
+        problems.push(`${route} — the "Minimum order quantity" stat reads "${moqStat[1].trim()}", expected "10"`);
+      }
+      if (!/\bten\b|\b10\b/i.test(moqStat[2])) {
+        problems.push(`${route} — the "Minimum order quantity" note does not name ten: "${moqStat[2].trim()}"`);
+      }
     }
 
     /* ── The three sections rebuilt on 2026-09-19 ───────────────────────────
@@ -877,6 +922,65 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
   }
 }
 
+
+/* ── The surfaces the page loop cannot see ───────────────────────────────────
+ *
+ * Everything above walks dist/**\/index.html. The site also ships eleven
+ * WordPress RSS feeds as static XML, a sitemap, llms.txt and three JSON
+ * bundles the browser reads directly — and the feeds are where sixty
+ * "no minimum orders" claims sat untouched for nine days after the rest of the
+ * site was rewritten, because scripts/moq-10.py never opened them and no check
+ * here ever looked at a file not named index.html.
+ *
+ * A feed is fetched, cached and quoted like any other page. Enumerated by
+ * walking dist/ rather than listed, so a feed added later is covered by
+ * default; the count is asserted so an empty walk cannot pass as a clean one.
+ */
+{
+  const extra = [];
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (!['_astro', 'fonts', 'wp-content', 'wp-includes'].includes(e.name)) walk(p); }
+      else if (/\.(xml|txt)$/.test(e.name) && e.name !== 'robots.txt') extra.push(p);
+    }
+  })(DIST);
+  for (const a of ['assets/cart-templates.json', 'assets/catalogue.json', 'assets/loops.json']) {
+    extra.push(path.join(DIST, a));
+  }
+  const feeds = extra.filter((f) => f.endsWith('feed/index.xml')).length;
+  if (feeds < 11) problems.push(`only ${feeds} RSS feeds were swept, expected 11 — the walk stopped seeing them`);
+  if (!extra.some((f) => f.endsWith('llms.txt'))) problems.push('llms.txt was not swept');
+
+  for (const file of extra) {
+    /* JSON and XML hide the same sentence behind different escapes: \\u2014 for
+     * an em dash, \\n for the line break a feed's CDATA wraps on, and &#8212; in
+     * the XML entities. Normalise before matching, or a claim survives by
+     * spelling. */
+    const raw = fs.readFileSync(file, 'utf8')
+      .replace(/\\u2014/g, '—').replace(/\\u2013/g, '–')
+      .replace(/\\n|\\t/g, ' ').replace(/\\"/g, '"').replace(/\\\//g, '/');
+    const text = raw
+      .replace(/<!\[CDATA\[|\]\]>/g, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&mdash;|&#8212;/g, '—').replace(/&ndash;|&#8211;/g, '–')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;|&rsquo;/g, "'")
+      .replace(/\s+/g, ' ');
+    for (const [re, what] of SUB_TEN) {
+      let at = text.search(re);
+      if (at < 0) at = raw.search(re);
+      if (at < 0) continue;
+      const hay = text.search(re) >= 0 ? text : raw;
+      stat.subTen++;
+      if (problems.length < 24) {
+        problems.push(`${path.relative(DIST, file)} — ${what}, which invites an order below the `
+          + `10-piece minimum: "${hay.slice(Math.max(0, at - 50), at + 70).trim()}"`);
+      }
+    }
+  }
+  console.log(`  sub-ten sweep        : ${pages.length} pages + ${extra.length} feed/text/JSON surfaces`);
+}
+
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 console.log(`${stat.pages} pages, ${stat.imgs} images`);
 console.log(`  wrapped in <picture> : ${stat.wrapped} (${pct(stat.wrapped, stat.imgs)}%)`);
@@ -890,6 +994,7 @@ console.log(`  $4.00 placeholders   : ${stat.placeholderPrice}`);
 console.log(`  products priced 3 ways: ${stat.pricedPages}`);
 console.log(`  tier tables correct  : ${stat.tierTables}`);
 console.log(`  "no minimum" claims  : ${stat.noMinimum}`);
+console.log(`  sub-ten claims       : ${stat.subTen}`);
 console.log(`  rush invitation      : ${stat.rushInvite} product pages`);
 
 /* ── Inbound links to the pages Google would not index ───────────────────────

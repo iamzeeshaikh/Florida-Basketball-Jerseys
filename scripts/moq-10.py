@@ -41,6 +41,24 @@ FILES = [
     'src/pages/locations/index.astro',
     'public/llms.txt',
     'public/assets/loops.json',
+    # The WordPress RSS feeds. Static XML under public/, so no page template
+    # ever touches them and check-build.mjs -- which walks dist/**/index.html --
+    # could not see them either. They carried 60 "no minimum orders" claims for
+    # nine days after the rest of the site was rewritten, and a feed is crawled
+    # and quoted like any other page.
+    'public/feed/index.xml',
+    'public/comments/feed/index.xml',
+    'public/product/feed/index.xml',
+    'public/brand/florida-basketball-jerseys/feed/index.xml',
+    'public/product-category/basketball-shirts/feed/index.xml',
+    'public/product-category/basketball-shorts/feed/index.xml',
+    'public/product-category/basketball-tank-tops/feed/index.xml',
+    'public/product-category/colored-jerseys-uniforms/feed/index.xml',
+    'public/product-category/custom-printed-jerseys/feed/index.xml',
+    'public/product-category/custom-uniforms/feed/index.xml',
+    'public/product-category/practice-jerseys/feed/index.xml',
+    'public/product-category/uncategorized/feed/index.xml',
+    'src/data/prices.json',
 ]
 
 # pages.json holds JSON-escaped HTML ("—") while the other data files hold
@@ -245,6 +263,60 @@ RULES = [
     # a source comment in the trust bar, not visible text, but it must not be
     # left describing the opposite of what the bar now says
     (r'<!-- Item 4: No Minimums -->', '<!-- Item 4: Minimum order -->'),
+
+    # ── 2026-09-28: the claims this script's own word list could not see ───
+    #
+    # Everything above searches for the phrase "no minimum". These do not
+    # contain it, so the first pass rewrote 610 claims and left these standing
+    # -- and one of them was rewritten BY this script into a line that
+    # contradicts itself: the footer read "No minimums <DASH> any qty welcome"
+    # and the bare-phrase rule at the bottom turned it into
+    # "Minimum 10 pieces <DASH> any qty welcome", which states the minimum and
+    # withdraws it in the same breath, on all 112 pages.
+    #
+    # The lesson is that a rewrite has to read the whole sentence it lands in,
+    # so each of these replaces the claim rather than a phrase inside it.
+
+    # The footer trust strip, on every page. State the minimum and stop.
+    (r'Minimum 10 pieces <DASH> any qty welcome', 'Minimum order 10 pieces'),
+
+    # The product pages' "Why School Programs Choose Us" stat column, x42. The
+    # figure was literally 0, which no phrase search would ever find.
+    #
+    # pages.json holds JSON-ESCAPED html: the quotes are \" and the newlines
+    # are the two characters \ and n. A rule written against the pretty form
+    # matches nothing and reports success -- the exact failure this file exists
+    # to stop -- so these are anchored on the class name and the escaped quote.
+    (r'(featured-stat-val\\">)0(</div>)', r'\g<1>10\g<2>'),
+    (r'(featured-stat-note\\">)One replacement jersey or a full 50-player program order',
+     r'\g<1>A ten-player roster or a full 50-player program order'),
+
+    # /about/'s spec table: the value cell was the single word "None".
+    (r'(fbj-ab-stat-val\\">)None(<span>10 jerseys or 500)', r'\g<1>10 pieces\g<2>'),
+
+    # The home page and /faq/ answer the minimum question and then withdraw the
+    # answer in the next clause. "Above that" is the whole fix.
+    #
+    # "orders of any size" is dropped rather than qualified. A hedge in the
+    # previous sentence keeps the paragraph honest but leaves the phrase on the
+    # page, and the build guard then has to reason about which side of a full
+    # stop a ten-anchor sits on. Removing the phrase lets the guard be absolute,
+    # which is the same trade moq-10.py already made for free shipping's
+    # minimum order VALUE.
+    (r'The minimum order is 10 pieces\. (?:Above that we welcome|We welcome) orders of any size <DASH> from',
+     'The minimum order is 10 pieces, and above that there is no upper limit <DASH> from'),
+
+    # prices.json's note renders under the price on all 42 product pages.
+    # "smaller runs are quoted individually" invites an order of nine.
+    (r'at the 10-piece minimum for this rate; smaller runs are quoted individually\.',
+     'at the 10-piece minimum, which is the smallest run we make.'),
+
+    # The city and blog FAQ answers state the minimum and then say "any
+    # quantity" in the next clause. The claim they carry -- no setup charge at
+    # any size of run -- is the owner's and is kept; only the wording that
+    # reads as a withdrawal of the minimum changes, so the build check can be
+    # absolute about the phrase.
+    (r'no setup charge at any quantity', 'no setup charge whatever the quantity'),
 
     # ── whatever is left: the bare phrases, longest first ──
     (r'No minimum order requirement', 'Minimum order 10 pieces'),

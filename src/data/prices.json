@@ -4,7 +4,7 @@
   "_rule": "Jersey-type garments 31.99; shorts-only 37.99; full uniform sets 45.99; anything reversible takes the reversible price; warm-ups 55.99; hoodies 39.99. The number on the page and the number in the Product schema must be identical, and every page must say it is the price at the 10-piece minimum.",
   "currency": "USD",
   "minimumPieces": 10,
-  "note": "Starting price per piece at the 10-piece minimum for this rate; smaller runs are quoted individually. Final price depends on quantity, fabric and decoration, and is confirmed in your written quote.",
+  "note": "Starting price per piece at the 10-piece minimum, which is the smallest run we make. Final price depends on quantity, fabric and decoration, and is confirmed in your written quote.",
   "products": {
     "basketball-game-shorts": 37.99,
     "basketball-practice-jerseys": 31.99,
