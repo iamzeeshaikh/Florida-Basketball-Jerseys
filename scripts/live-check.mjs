@@ -83,8 +83,10 @@ for (const u of urls) {
   }
   /* The other half: the rush offer has to be LIVE, not merely legal. It was
    * swept off every product page on 2026-09-19 and no check noticed, because
-   * every check was looking for it to be gone. */
-  if (/\/product\//.test(u)) {
+   * every check was looking for it to be gone. The pattern is deliberately
+   * anchored: /product/ and /product/page/2/ are the shop listing, which sells
+   * no single garment and states no turnaround. */
+  if (/\/product\/[^/]+\/$/.test(u)) {
     if (!/we do take rush orders/i.test(flat)) {
       console.log(`  ${u} — no rush-order invitation; the owner takes them`); bad++;
       rushMissing++;
