@@ -21,7 +21,7 @@ import { SUB_TEN } from './sub-ten.mjs';
 
 const BASE = 'https://floridabasketballjerseys.com';
 const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
-/* ── The eleven RSS feeds, which are not in the sitemap ──────────────────────
+/* ── The twelve RSS feeds, which are not in the sitemap ──────────────────────
  *
  * This sweep has carried a "no minimum" pattern since it was written and it
  * still never saw sixty of them: it walks the sitemap, and a WordPress feed is
@@ -222,8 +222,8 @@ for (const u of urls) {
   }
 }
 
-if (feedPaths.length < 11) {
-  console.log(`  only ${feedPaths.length} RSS feeds enumerated from public/, expected 11`);
+if (feedPaths.length < 12) {
+  console.log(`  only ${feedPaths.length} RSS feeds enumerated from public/, expected 12`);
   bad++;
 }
 

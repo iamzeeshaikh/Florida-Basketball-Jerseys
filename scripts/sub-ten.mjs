@@ -31,7 +31,7 @@
  *   - llms.txt said "Orders of any size are welcome, from one replacement jersey
  *     for a new player" and "below that the price is confirmed in your written
  *     quote", which is the copy an assistant reads back to a buyer.
- * And 60 more sat in the nine RSS feeds (see the surface list below).
+ * And 60 more sat in nine of the twelve RSS feeds, which no check had ever read.
  *
  * So this is a family of patterns rather than a phrase, matched on the
  * flattened text of every surface that ships. It is deliberately ABSOLUTE:

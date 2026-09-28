@@ -925,7 +925,7 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
 
 /* ── The surfaces the page loop cannot see ───────────────────────────────────
  *
- * Everything above walks dist/**\/index.html. The site also ships eleven
+ * Everything above walks dist/**\/index.html. The site also ships twelve
  * WordPress RSS feeds as static XML, a sitemap, llms.txt and three JSON
  * bundles the browser reads directly — and the feeds are where sixty
  * "no minimum orders" claims sat untouched for nine days after the rest of the
@@ -949,7 +949,7 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
     extra.push(path.join(DIST, a));
   }
   const feeds = extra.filter((f) => f.endsWith('feed/index.xml')).length;
-  if (feeds < 11) problems.push(`only ${feeds} RSS feeds were swept, expected 11 — the walk stopped seeing them`);
+  if (feeds < 12) problems.push(`only ${feeds} RSS feeds were swept, expected 12 — the walk stopped seeing them`);
   if (!extra.some((f) => f.endsWith('llms.txt'))) problems.push('llms.txt was not swept');
 
   for (const file of extra) {
