@@ -223,10 +223,11 @@ export function markPriceAsFrom(html) {
  *   itemCondition  new goods; every item is made to order
  *   priceValidUntil  a year from the build, refreshed by the next deploy
  *   seller  the business named in the brand block and the footer
- *   acceptedPaymentMethod  the two the checkout actually offers, and only
- *                          those two: cash on delivery, and a PayPal invoice
- *                          sent after the design proof is approved. No card
- *                          method is listed because none is accepted.
+ *   acceptedPaymentMethod  the one the checkout actually offers, and only
+ *                          that one: a PayPal invoice sent after the design
+ *                          proof is approved, payable by PayPal or by card.
+ *                          Cash on delivery was withdrawn on 2026-09-24 and is
+ *                          no longer claimed here.
  *   hasMerchantReturnPolicy  /refund-policy/: custom orders cannot be returned
  *                            unless they are defective or we made the error
  *   shippingDetails  /shipping-policy/: free to all 50 states, no minimum

@@ -606,20 +606,28 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
  * so the page's own HTML proves nothing; the template is what has to be right.
  *
  * The owner's decision is that there is no online gateway and that money is
- * taken only after the design proof is approved: cash on delivery, or a PayPal
- * invoice the owner raises by hand afterwards. So what is asserted here is
- * that the choice exists, that it is EXACTLY those two, that nothing on the
+ * taken only after the design proof is approved, against a PayPal invoice the
+ * owner raises by hand. Cash on delivery was withdrawn on 2026-09-24 and there
+ * is now exactly ONE method, so what is asserted here is that the checkout
+ * STATES that method rather than offering a choice of it, that nothing on the
  * page asks for a card, and that no PayPal SDK, button or redirect has crept
  * in -- a PayPal button would charge before the proof exists, which is the one
  * thing this arrangement is designed to avoid.
+ *
+ * Why the statement and not a radio: from 2026-09-24 to 2026-09-28 the built
+ * template still shipped a two-option radio group with cash on delivery
+ * PRESELECTED, while api/order.js had already been cut down to PayPal only.
+ * Every buyer who left the default alone got a 400. The radio group is gone
+ * because a one-option control is a question the buyer cannot answer, and the
+ * assertions below are the ones that would have caught it: they are pinned to
+ * the SHIPPED template, which is the file /checkout/ hydrates from.
  */
 {
   const templates = JSON.parse(fs.readFileSync(path.join(DIST, 'assets/cart-templates.json'), 'utf8'));
   const checkout = templates.checkout ?? '';
   const must = [
-    ['value="cod"', 'the cash-on-delivery option'],
-    ['value="paypal"', 'the PayPal option'],
-    ['data-fbj-payment', 'the payment radio group'],
+    ['data-fbj-payment-method="paypal"', 'the machine-readable payment method'],
+    ['fbj-pay__label', 'the payment statement'],
     ['name="website"', 'the honeypot'],
     ['name="needed_by"', 'the needed-by date'],
     ['name="notes"', 'the order note field'],
@@ -641,9 +649,9 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
   }
   // Free shipping is quoted for the United States only. A 251-country list
   // offered a buyer in Portugal free delivery the store cannot honour.
-  /* Cash on delivery means a driver has to reach the buyer, so the phone is
-   * required and api/order.js rejects a blank one — a field still labelled
-   * "(optional)" would be a trap. */
+  /* A carrier has to be able to reach the buyer, so the phone is required and
+   * api/order.js rejects a blank one — a field still labelled "(optional)"
+   * would be a trap. */
   if (/aria-label="Phone \(optional\)"|>Phone \(optional\)</.test(checkout)) {
     problems.push('checkout template — phone is still labelled optional, but the order endpoint requires it');
   }
@@ -689,23 +697,40 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
     if (!h.includes('data-fbj-order-ref')) problems.push('/order-confirmed/ — shows no order reference');
   }
 
-  /* Exactly two methods, in a fixed order, with cash on delivery preselected.
-   * A third one appearing is how a gateway gets added by accident; a second
-   * `checked` is how a buyer ends up sent an invoice they never asked for. */
-  const radios = [...checkout.matchAll(/<input\b[^>]*data-fbj-payment[^>]*>/g)].map((m) => m[0]);
-  const values = radios.map((r) => (r.match(/value="([^"]*)"/) || [])[1]);
-  if (values.length !== 2 || values[0] !== 'cod' || values[1] !== 'paypal') {
-    problems.push(`checkout template — payment methods are [${values.join(', ')}], expected exactly [cod, paypal]`);
+  /* ── Exactly one method, stated and not offered ───────────────────────────
+   *
+   * Three separate things, because they failed separately:
+   *   a) no payment CONTROL at all — a radio, select or checkbox in the
+   *      payment step means a choice is being offered where there is none, and
+   *      a preselected one that the server rejects is a checkout that cannot
+   *      be completed (which is exactly what shipped from 2026-09-24);
+   *   b) the method the template names is the one api/order.js accepts, and
+   *      there is only one of each;
+   *   c) the statement a buyer reads is actually there.
+   */
+  const payStep = (checkout.match(/<fieldset\b[^>]*id="payment-method"[\s\S]*?<\/fieldset>/) || [''])[0];
+  if (!payStep) problems.push('checkout template — the payment step is missing entirely');
+  const controls = [...payStep.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)].map((m) => m[0]);
+  if (controls.length) {
+    problems.push(`checkout template — the payment step carries ${controls.length} form control(s) `
+      + `(${controls.map((c) => c.slice(0, 60)).join(' | ')}); with one method there is nothing to choose`);
   }
-  const checked = radios.filter((r) => /\bchecked\b/.test(r));
-  if (checked.length !== 1 || !/value="cod"/.test(checked[0] || '')) {
-    problems.push(`checkout template — ${checked.length} option(s) preselected, expected cash on delivery and nothing else`);
+  if (/role="radiogroup"/.test(payStep) || /name="fbj-payment-method"/.test(checkout)) {
+    problems.push('checkout template — the payment step is still a radio group; one method is a statement');
   }
-  for (const [label, what] of [['Cash on delivery', 'the cash-on-delivery label'],
-                               ['PayPal', 'the PayPal label']]) {
-    if (!checkout.includes(`radio-control__label">${label}<`)) {
-      problems.push(`checkout template — ${what} does not read "${label}"`);
-    }
+  const declared = [...checkout.matchAll(/data-fbj-payment-method="([^"]*)"/g)].map((m) => m[1]);
+  if (declared.length !== 1 || declared[0] !== 'paypal') {
+    problems.push(`checkout template — declares payment method(s) [${declared.join(', ')}], expected exactly [paypal]`);
+  }
+  const methodsBlock = (fs.readFileSync('api/order.js', 'utf8')
+    .match(/const PAYMENT_METHODS = \{[\s\S]*?\n\};/) || [''])[0];
+  const accepted = [...methodsBlock.matchAll(/^ {2}([a-z-]+): \{$/gm)].map((m) => m[1]);
+  if (accepted.length !== 1 || accepted[0] !== declared[0]) {
+    problems.push(`checkout template names [${declared.join(', ')}] but api/order.js accepts `
+      + `[${accepted.join(', ')}] — a buyer leaving the default alone would be 400'd`);
+  }
+  if (!/fbj-pay__label">PayPal invoice</.test(payStep)) {
+    problems.push('checkout template — the payment statement does not name the PayPal invoice');
   }
 }
 
@@ -732,6 +757,47 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
     [/\b(?:our|the following|these)\s+bank\s+(?:details|account)/i, 'the seller\'s bank details'],
     [/\bbank\s+details\s+(?:are|will be|can be)\s+(?:emailed|sent|supplied|provided)/i, 'bank details on request'],
   ];
+  /* ── Cash on delivery, and the promise of a choice ────────────────────────
+   *
+   * Withdrawn by the owner on 2026-09-24. Removing it from the checkout markup
+   * was the easy half: the offer was also in llms.txt, the policies, the order
+   * confirmation and the shipped cart template, and the shipped template was
+   * the one nobody regenerated — so for four days the site offered cash on
+   * delivery, preselected it, and had the order endpoint reject it.
+   *
+   * With one method there is also no choice to present, so copy that promises
+   * one ("choose how you would like to pay", "two ways to pay") is now false
+   * even where cash is never named.
+   *
+   * Negations survive on purpose — "we do not accept cash on delivery" is a
+   * true sentence the site is allowed to publish — so every hit is checked
+   * against OK_DENIAL first, exactly as RUSH_PROMISE is.
+   */
+  const OFFERS_COD = [
+    [/value="cod"/i, 'a cash-on-delivery payment option'],
+    [/\bcash[\s-]?on[\s-]?delivery\b/i, 'cash on delivery'],
+    [/\bpay(?:ing|ment)?\s+(?:the\s+)?(?:driver|courier)\b/i, 'paying the driver'],
+    [/\bpay\s+(?:in|with|by)\s+cash\b/i, 'paying in cash'],
+    [/\bcash\s+(?:is\s+)?(?:collected|taken|due)\s+on\s+delivery\b/i, 'cash collected on delivery'],
+    [/\bcash\s+to\s+the\s+driver\b/i, 'cash to the driver'],
+  ];
+  const OFFERS_CHOICE = [
+    [/\b(?:two|three|both)\s+ways\s+to\s+pay\b/i, 'more than one way to pay'],
+    [/\bchoose\s+(?:how|which|your|a)\b[^.!?]{0,30}\bpay/i, 'a payment choice'],
+    [/\bhow\s+you\s+would\s+like\s+to\s+pay\b/i, 'a payment choice'],
+    [/\bselect\s+(?:a|your)\s+payment\s+(?:method|option)\b/i, 'a payment choice'],
+    [/\bpayment\s+options\b/i, 'payment options in the plural'],
+  ];
+  /* The same lookbehind live-check.mjs uses: a denial within 40 characters of
+   * the hit, and no sentence boundary between them. POST_DENIAL is the other
+   * half, because a denial can follow the phrase as easily as precede it —
+   * "cash on delivery is no longer offered" denies it just as plainly as
+   * "we do not take cash on delivery". */
+  const OK_DENIAL = /\b(?:no|not|never|cannot|do not|does not|don't|withdrew|withdrawn)\b[^.!?]{0,40}$/i;
+  const POST_DENIAL = /^[^.!?]{0,40}\b(?:withdrawn|withdrew|no longer|is not|are not|was not|not available|not accepted|not offered|never)\b/i;
+  const denied = (hay, at, len) => OK_DENIAL.test(hay.slice(Math.max(0, at - 60), at))
+    || POST_DENIAL.test(hay.slice(at + len, at + len + 60));
+
   // A PayPal *button* is the other half of the owner's decision: money is
   // taken after the proof is approved, by an invoice sent by hand. An SDK or a
   // checkout redirect charges before the proof exists.
@@ -751,11 +817,33 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
   surfaces.push([path.join(DIST, 'assets/cart-templates.json'),
                  fs.readFileSync(path.join(DIST, 'assets/cart-templates.json'), 'utf8')]);
 
-  let bank = 0;
+  let bank = 0, cod = 0;
   for (const [file, raw] of surfaces) {
     const text = strip(raw);
     for (const [re, what] of OFFERS_BANK) {
       if (re.test(raw) || re.test(text)) { problems.push(`${file} — still offers ${what}`); bank += 1; }
+    }
+    /* Both the raw bytes and the stripped text: `value="cod"` only exists in
+     * the markup, and "or by <strong>cash on delivery" only reads as a phrase
+     * once the tags are gone.
+     *
+     * EVERY match, not the first. The first draft of this used `search()`, and
+     * llms.txt opens with the legitimate denial "we do not take cash on
+     * delivery" — so a genuine offer further down the same file was skipped
+     * along with it. A file is only clean when every occurrence is a denial. */
+    for (const [re, what] of [...OFFERS_COD, ...OFFERS_CHOICE]) {
+      const all = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+      let hit = null;
+      for (const hay of [raw, text]) {
+        all.lastIndex = 0;
+        for (const m of hay.matchAll(all)) {
+          if (denied(hay, m.index, m[0].length)) continue;
+          hit = hay.slice(Math.max(0, m.index - 50), m.index + 60).trim();
+          break;
+        }
+        if (hit) break;
+      }
+      if (hit) { problems.push(`${file} — offers ${what}: "${hit}"`); cod += 1; }
     }
     for (const [re, what] of PAYPAL_GATEWAY) {
       if (re.test(raw)) problems.push(`${file} — carries ${what}; money is taken only after the proof is approved`);
@@ -773,6 +861,7 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
     }
   }
   console.log(`  pages offering bank transfer: ${bank} of ${surfaces.length} surfaces`);
+  console.log(`  pages offering cash on delivery or a payment choice: ${cod} of ${surfaces.length} surfaces`);
 
   /* Required, not merely permitted. The needed-by date field is where a buyer
    * with a deadline is standing, and llms.txt is the copy an assistant repeats;

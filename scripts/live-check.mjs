@@ -35,6 +35,16 @@ const BANNED = [
    * A live page still offering it contradicts the checkout form. The OK_DENIAL
    * guard above keeps "we do not accept bank transfers" legal. */
   [/\b(?:by|via|against|through|using|with)\s+(?:an?\s+|the\s+)?bank[\s-]?transfer/i, 'an offer to pay by bank transfer'],
+  /* Cash on delivery went the same way on 2026-09-24, and there is now exactly
+   * one method — so copy promising a CHOICE is false even where cash is never
+   * named. OK_DENIAL keeps "we do not accept cash on delivery" legal. */
+  [/\bcash[\s-]?on[\s-]?delivery\b/i, 'cash on delivery'],
+  [/\bpay(?:ing|ment)?\s+(?:the\s+)?(?:driver|courier)\b/i, 'paying the driver'],
+  [/\bpay\s+(?:in|with|by)\s+cash\b/i, 'paying in cash'],
+  [/\bcash\s+to\s+the\s+driver\b/i, 'cash to the driver'],
+  [/\b(?:two|three|both)\s+ways\s+to\s+pay\b/i, 'more than one way to pay'],
+  [/\bhow\s+you\s+would\s+like\s+to\s+pay\b/i, 'a payment choice'],
+  [/\bchoose\s+(?:how|which|your|a)\b[^.!?]{0,30}\bpay/i, 'a payment choice'],
   /* The owner invoices through PayPal by hand, after the proof is approved.
    * An SDK or a checkout redirect on a live page would charge up front. */
   [/paypal\.com\/(?:sdk|checkoutnow|cgi-bin\/webscr)/i, 'a PayPal SDK or checkout redirect'],
@@ -56,7 +66,21 @@ BANNED.push(
     'an "X days faster" claim'],
 );
 
-const OK_DENIAL = /\b(?:no|not|never|cannot|do not|does not)\b[^.]{0,40}$/i;
+const OK_DENIAL = /\b(?:no|not|never|cannot|do not|does not|withdrew|withdrawn)\b[^.]{0,40}$/i;
+/* A denial can follow the phrase as easily as precede it. */
+const POST_DENIAL = /^[^.!?]{0,40}\b(?:withdrawn|withdrew|no longer|is not|are not|was not|not available|not accepted|not offered|never)\b/i;
+/* EVERY occurrence, not the first. `search()` stops at the first hit, so a
+ * legitimate denial early in a page ("we do not take cash on delivery") used to
+ * excuse a real offer further down the same page. */
+function offence(hay, re) {
+  const all = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+  for (const m of hay.matchAll(all)) {
+    if (OK_DENIAL.test(hay.slice(Math.max(0, m.index - 60), m.index))) continue;
+    if (POST_DENIAL.test(hay.slice(m.index + m[0].length, m.index + m[0].length + 60))) continue;
+    return hay.slice(Math.max(0, m.index - 50), m.index + 60).trim();
+  }
+  return null;
+}
 const BD_OK = /(respond|response|answer|answered|reply|replies|claim|refund|process|investigat|enquir|inquir)/i;
 let bad = 0, checked = 0, bdSurvivors = 0, rushLive = 0, rushMissing = 0;
 for (const u of urls) {
@@ -66,10 +90,9 @@ for (const u of urls) {
   checked++;
   const flat = raw.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g,'&').replace(/\s+/g, ' ');
   for (const [re, what] of BANNED) {
-    const at = flat.search(re);
-    if (at < 0) continue;
-    if (OK_DENIAL.test(flat.slice(Math.max(0, at - 60), at))) continue;
-    console.log(`  ${u} — ${what}: "${flat.slice(Math.max(0, at - 50), at + 60).trim()}"`);
+    const hit = offence(flat, re);
+    if (hit === null) continue;
+    console.log(`  ${u} — ${what}: "${hit}"`);
     bad++;
   }
   for (const m of flat.matchAll(/business days/gi)) {
@@ -98,6 +121,69 @@ for (const u of urls) {
     }
   }
 }
+/* ── The panel the checkout really renders ───────────────────────────────────
+ *
+ * /checkout/ ships an empty shell and hydrates the panel from
+ * /assets/cart-templates.json, so every assertion above that reads the page's
+ * own HTML is blind to it. That is precisely how the 2026-09-24 change shipped
+ * half-done: the source template lost cash on delivery, the built JSON kept it
+ * AND kept it preselected, api/order.js rejected it, and no check looked here.
+ */
+{
+  const r = await fetch(`${BASE}/assets/cart-templates.json`);
+  if (!r.ok) { console.log(`  ${r.status} ${BASE}/assets/cart-templates.json`); bad++; }
+  else {
+    const checkout = (await r.json()).checkout ?? '';
+    const flat = checkout.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+    for (const [re, what] of BANNED) {
+      const hit = offence(flat, re);
+      if (hit === null) continue;
+      console.log(`  live checkout template — ${what}: "${hit}"`);
+      bad++;
+    }
+    const declared = [...checkout.matchAll(/data-fbj-payment-method="([^"]*)"/g)].map((m) => m[1]);
+    if (declared.length !== 1 || declared[0] !== 'paypal') {
+      console.log(`  live checkout template — declares payment method(s) [${declared.join(', ')}], expected exactly [paypal]`);
+      bad++;
+    }
+    const payStep = (checkout.match(/<fieldset\b[^>]*id="payment-method"[\s\S]*?<\/fieldset>/) || [''])[0];
+    const controls = [...payStep.matchAll(/<(?:input|select|textarea)\b[^>]*>/g)].map((m) => m[0]);
+    if (controls.length) {
+      console.log(`  live checkout template — the payment step carries ${controls.length} form control(s): `
+        + controls.map((c) => c.slice(0, 60)).join(' | '));
+      bad++;
+    }
+    /* The live endpoint is the other half, and the half that actually broke: a
+     * panel declaring a method the server rejects is a checkout nobody can
+     * complete. Probing it without placing a real order works because
+     * api/order.js validates in a fixed sequence — items, required fields,
+     * email, PAYMENT METHOD, then country. Posting a deliberately foreign
+     * country means a rejected method answers with the payment message and an
+     * accepted one answers with the shipping message, so the shipping message
+     * is proof the method got through. Nothing is stored and no email is sent.
+     * (The honeypot cannot be used for this: it short-circuits to 200 before
+     * the payment method is looked at, which would pass no matter what.) */
+    const body = new FormData();
+    body.append('items', JSON.stringify([{ slug: 'mesh-basketball-jerseys', qty: 10 }]));
+    for (const [k, v] of Object.entries({
+      name: 'live-check probe', email: 'live-check@example.com', phone: '4075550100',
+      address_1: '4820 S. Orange Ave', city: 'Orlando', state: 'FL', postcode: '32806',
+      country: 'GB', payment_method: declared[0] || '',
+    })) body.append(k, v);
+    const order = await fetch(`${BASE}/api/order/`, { method: 'POST', body });
+    const msg = (await order.json().catch(() => ({}))).message || '';
+    if (!/United States only/i.test(msg)) {
+      console.log(`  live /api/order/ does not accept the method the checkout declares `
+        + `("${declared[0]}"): HTTP ${order.status} — "${msg}"`);
+      bad++;
+    }
+  }
+}
+
 console.log(`\n${checked} live URLs checked, ${bad} problem(s); ${bdSurvivors} legitimate "business days" SLA mentions`);
 console.log(`rush invitation live on ${rushLive} product pages, missing on ${rushMissing}`);
 console.log('order-confirmed in sitemap:', sm.includes('/order-confirmed/'));
+
+/* This sweep used to exit 0 whatever it found, so nothing that read its exit
+ * status could tell a clean live site from a broken one. */
+process.exit(bad ? 1 : 0);

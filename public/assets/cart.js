@@ -14,8 +14,10 @@
  * had no gateway enabled. Every Add to Cart button on the site led there.
  *
  * The owner's decision is that there is no online gateway and never will be:
- * an order is placed here and paid afterwards, in cash on delivery or by bank
- * transfer against an invoice we email. So "Place Order" now posts the cart to
+ * an order is placed here and paid afterwards, against a PayPal invoice the
+ * owner emails once the design proof is approved. Cash on delivery was
+ * withdrawn on 2026-09-24 and bank transfer on 2026-09-19, so there is exactly
+ * one method and nothing to choose. "Place Order" now posts the cart to
  * /api/order/, which re-prices every line server-side, emails the order and the
  * buyer's confirmation, and hands back a reference. No card field exists
  * anywhere in this file, and none ever should.
@@ -37,8 +39,8 @@
    * add_to_cart and begin_checkout are GA4's own recommended names and mean
    * exactly what GA4 says they mean. The third one is NOT called `purchase`.
    * Nothing is charged when an order is placed here: the buyer still has to
-   * approve a design proof, and only then is cash collected on delivery or a
-   * PayPal invoice sent. A `purchase` event would put unpaid money into GA4's
+   * approve a design proof, and only then is a PayPal invoice sent. A
+   * `purchase` event would put unpaid money into GA4's
    * revenue reports and into any Ads conversion built on it, weeks before it
    * exists and including the orders that never get approved. `place_order`
    * carries the same transaction_id, value and items, so the number is still
@@ -486,19 +488,6 @@
       });
     }
 
-    // Woo paints the selected radio with a class rather than with :checked.
-    panel.addEventListener('change', function (e) {
-      var radio = e.target.closest && e.target.closest('[data-fbj-payment]');
-      if (!radio) return;
-      [].slice.call(panel.querySelectorAll('[data-fbj-payment]')).forEach(function (r) {
-        var label = r.closest('label');
-        if (!label) return;
-        label.classList.toggle('wc-block-components-radio-control__option-checked', r.checked);
-        label.classList.toggle(
-          'wc-block-components-radio-control__option--checked-option-highlighted', r.checked);
-      });
-    });
-
     panel.addEventListener('click', function (e) {
       var coupon = e.target.closest && e.target.closest('.wc-block-components-panel__button');
       if (coupon) return togglePanel(coupon);
@@ -548,7 +537,7 @@
       ['#shipping-city', 'Please enter your city.'],
       ['#shipping-state', 'Please choose your state.'],
       ['#shipping-postcode', 'Please enter your ZIP code.'],
-      ['#shipping-phone', 'Please enter a phone number — the driver needs it for delivery.']
+      ['#shipping-phone', 'Please enter a phone number — the carrier needs it for delivery.']
     ];
     for (var i = 0; i < required.length; i++) {
       var field = panel.querySelector(required[i][0]);
@@ -575,8 +564,16 @@
       }
     }
 
-    var chosen = panel.querySelector('[data-fbj-payment]:checked');
-    if (!chosen) return notice(panel, 'error', 'Please choose how you would like to pay.');
+    /* One payment method, so there is nothing to choose: the checkout states
+     * it and this reads it back off that statement rather than hard-coding it,
+     * so the panel stays the single place the method is named. A template that
+     * lost the statement must not silently post a method the server rejects. */
+    var payEl = panel.querySelector('[data-fbj-payment-method]');
+    var payMethod = payEl && payEl.getAttribute('data-fbj-payment-method');
+    if (!payMethod) {
+      return notice(panel, 'error',
+        'We could not read how this order is paid. Please reload the page and try again.');
+    }
 
     var fd = new FormData();
     fd.append('items', JSON.stringify(ls.map(function (l) {
@@ -592,7 +589,7 @@
     fd.append('state', val(panel, '#shipping-state'));
     fd.append('postcode', val(panel, '#shipping-postcode'));
     fd.append('country', val(panel, '#shipping-country') || 'US');
-    fd.append('payment_method', chosen.value);
+    fd.append('payment_method', payMethod);
     fd.append('needed_by', val(panel, '#fbj-needed-by'));
     fd.append('notes', val(panel, '#fbj-order-note'));
     fd.append('website', val(panel, '#fbj-website'));

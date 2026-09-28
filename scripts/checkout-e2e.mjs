@@ -108,33 +108,32 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
 
   // 3. checkout
   await page.goto(`${BASE}/checkout/`, { waitUntil: 'networkidle' });
-  await page.waitForSelector('[data-fbj-payment]', { timeout: 15000 });
+  await page.waitForSelector('[data-fbj-payment-method]', { timeout: 15000 });
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(400);
   await noScroll('/checkout/');
-  const payValues = await page.$$eval('[data-fbj-payment]', (els) => els.map((e) => e.value));
-  check(`${label} checkout offers exactly cash on delivery and PayPal`,
-    payValues.join(',') === 'cod,paypal', payValues);
-  check(`${label} cash on delivery is the one preselected`,
-    (await page.locator('[data-fbj-payment]:checked').inputValue()) === 'cod');
-  // 44px is the floor a thumb can hit; the radios are full-width cards, so
-  // this is about the card, not the 18px dot inside it.
-  const payBoxes = await page.$$eval('[data-fbj-payment]',
-    (els) => els.map((e) => e.closest('label').getBoundingClientRect().height));
-  check(`${label} both payment options are at least 44px tall`,
-    payBoxes.length === 2 && payBoxes.every((h) => h >= 44), payBoxes);
-  // Reachable and visibly focused without a mouse.
-  await page.focus('#fbj-pay-paypal');
-  check(`${label} the PayPal option takes keyboard focus`,
-    (await page.evaluate(() => document.activeElement.id)) === 'fbj-pay-paypal');
-  check(`${label} the focused option shows an outline`,
-    (await page.evaluate(() => {
-      const box = document.querySelector('#fbj-pay-paypal').closest('label');
-      const cs = getComputedStyle(box);
-      return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
-    })));
+  /* One method since 2026-09-24, so this step STATES it. From 2026-09-24 to
+   * 2026-09-28 it still shipped a two-option radio group with cash on delivery
+   * preselected while api/order.js took PayPal only, and every buyer who left
+   * the default alone was 400'd. These four assertions are that bug: no control
+   * to get wrong, exactly one method declared, and the method visible as words. */
+  const payMethods = await page.$$eval('[data-fbj-payment-method]',
+    (els) => els.map((e) => e.getAttribute('data-fbj-payment-method')));
+  check(`${label} the checkout declares exactly one payment method`,
+    payMethods.join(',') === 'paypal', payMethods);
+  const payControls = await page.$$eval('#payment-method input, #payment-method select, #payment-method textarea',
+    (els) => els.map((e) => `${e.tagName.toLowerCase()}[${e.type || ''}]=${e.name || e.id}`));
+  check(`${label} the payment step offers nothing to choose`, payControls.length === 0, payControls);
+  const payText = await page.locator('#payment-method').innerText();
+  check(`${label} the checkout names the PayPal invoice in words`,
+    /paypal invoice/i.test(payText), payText);
+  check(`${label} the payment statement is readable without a mouse`,
+    (await page.locator('.fbj-pay__desc').isVisible())
+    && parseFloat(await page.locator('.fbj-pay__desc').evaluate((e) => getComputedStyle(e).fontSize)) >= 14);
   check(`${label} nothing on the checkout offers a bank transfer`,
-    !/bank[\s-]?transfer/i.test(await page.locator('#payment-method').innerText()));
+    !/bank[\s-]?transfer/i.test(payText));
+  check(`${label} nothing on the checkout offers cash on delivery`,
+    !/cash[\s-]?on[\s-]?delivery|pay the driver|pay in cash/i.test(payText), payText);
   check(`${label} no PayPal SDK, button or redirect is loaded`,
     (await page.content()).match(/paypal\.com\/sdk|paypal-button|paypal\.com\/checkoutnow/i) === null);
   check(`${label} checkout has no card field`,
@@ -174,7 +173,6 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
   await page.fill('#shipping-phone', '4075550100');
   await page.check('#checkbox-control-1');
   await page.fill('#fbj-order-note', 'Navy and orange. Roster to follow.');
-  await page.check('#fbj-pay-paypal');
   await page.click('.wc-block-components-checkout-place-order-button');
   await page.waitForURL('**/order-confirmed/', { timeout: 20000 });
   const ref = (await page.locator('[data-fbj-order-ref]').innerText()).trim();
@@ -189,8 +187,14 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
    * literal "PayPal invoice" and had been failing since. */
   check(`${label} the PayPal wording is used`,
     /you pay the invoice/i.test(payStep) && /paypal or card/i.test(payStep), payStep);
+  const confirmText = await page.locator('#order-confirmed').innerText();
   check(`${label} the confirmation never offers a bank transfer`,
-    !/bank[\s-]?transfer/i.test(await page.locator('#order-confirmed').innerText()));
+    !/bank[\s-]?transfer/i.test(confirmText));
+  /* The step used to be written by the inline script and only when an order was
+   * in sessionStorage, so the cash-on-delivery wording was what a cold load
+   * shipped. It is static now — assert the HTML, not the hydrated page. */
+  check(`${label} the confirmation never offers cash on delivery`,
+    !/cash[\s-]?on[\s-]?delivery|cash to the driver|pay the driver/i.test(confirmText), confirmText);
   /* The invoice is raised AFTER the proof is approved, so its step belongs
    * between approval and production -- the same order as the buyer's email. */
   const stepOrder = await page.$$eval('.fbj-oc__steps li', (els) => els.map((e) => e.innerText));

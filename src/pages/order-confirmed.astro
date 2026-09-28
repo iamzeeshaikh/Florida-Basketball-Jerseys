@@ -33,6 +33,10 @@ const page = makePage({
 page.head = page.head.replace(/<meta name=(["'])robots\1 content=(["'])[^"']*\2\s*\/?>/i, '')
   .replace(/<title>/, '<meta name="robots" content="noindex,follow" />\n<title>');
 
+// The same five steps, in the same order and the same words, as the buyer's
+// confirmation email (api/order.js nextSteps) and the checkout. The invoice sits
+// between approval and production because that is when it is raised: these are
+// custom goods, and money taken before a proof is signed off loses a dispute.
 const STEPS = [
   {
     t: 'We email you a free design proof',
@@ -41,6 +45,11 @@ const STEPS = [
   {
     t: 'You approve the design',
     d: 'Nothing is cut or printed until you say yes. One named approver is the single biggest thing you can do to protect your own date.',
+  },
+  {
+    t: 'You pay the invoice',
+    d: 'It is emailed to you once your design proof is approved, and you pay it by PayPal or card in your own time. There is no payment button on this website and it stores no payment details.',
+    pay: true,
   },
   {
     t: 'Production takes 1 to 2 weeks',
@@ -82,13 +91,8 @@ const STEPS = [
       <h2>What happens next</h2>
       <ol class="fbj-oc__steps">
         {STEPS.map((s) => (
-          <li><strong>{s.t}.</strong> {s.d}</li>
+          <li data-fbj-pay-step={s.pay ? '' : undefined}><strong>{s.t}.</strong> {s.d}</li>
         ))}
-        <li data-fbj-pay-step>
-          <strong>You pay.</strong> Cash to the driver when the order arrives, or against the
-          PayPal invoice we email you after you approve your proof. No card is charged on this
-          site at any point, and it stores no payment details.
-        </li>
       </ol>
 
       <p class="fbj-oc__note">
@@ -111,7 +115,6 @@ const STEPS = [
       var box = document.querySelector('[data-fbj-order]');
       var ref = document.querySelector('[data-fbj-order-ref]');
       var meta = document.querySelector('[data-fbj-order-meta]');
-      var payStep = document.querySelector('[data-fbj-pay-step]');
       var order = null;
       try { order = JSON.parse(sessionStorage.getItem('fbj_last_order') || 'null'); } catch (e) {}
 
@@ -128,18 +131,6 @@ const STEPS = [
         meta.textContent = bits.length
           ? bits.join(' · ') + '. We have emailed you a copy — quote this reference in anything you send us.'
           : 'We have emailed you a copy — quote this reference in anything you send us.';
-      }
-      // The invoice is raised by hand once the proof is signed off, so its step
-      // belongs between "You approve the design" and production.
-      if (payStep) {
-        payStep.innerHTML = '<strong>You pay the invoice.</strong> It is emailed to you once '
-          + 'your design proof is approved, and you pay it by PayPal or card in your own time. '
-          + 'There is no payment button on this website and it stores no payment details.';
-        var approve = payStep.parentNode && payStep.parentNode.children[1];
-        if (approve) {
-          var moved = payStep.parentNode.removeChild(payStep);
-          approve.parentNode.insertBefore(moved, approve.nextSibling);
-        }
       }
       if (box) box.setAttribute('data-has-reference', 'true');
     })();

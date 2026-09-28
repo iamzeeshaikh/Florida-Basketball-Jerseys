@@ -2,8 +2,8 @@
  *
  * The panels themselves are WooCommerce Blocks markup captured off the live
  * site, so they arrive already styled by the theme's stylesheets. This file
- * covers only what the capture never had: the payment choice that replaced the
- * "no payment methods available" dead end, the order-note and date fields, the
+ * covers only what the capture never had: the payment statement that replaced
+ * the "no payment methods available" dead end, the order-note and date fields, the
  * live region, and the mobile behaviour of the Place Order button.
  *
  * Colors and type are this site's own — navy #0B1F3A, orange #F4700A.
@@ -44,61 +44,37 @@
   white-space: nowrap;
 }
 
-/* ── How you would like to pay ───────────────────────────────────────────── */
+/* ── How you pay ─────────────────────────────────────────────────────────────
+ * There is one method, so this is a statement and not a control: a radio group
+ * with a single option asks a question the buyer cannot answer. The card keeps
+ * the visual weight the old option card had so the step still reads as a step.
+ */
 .fbj-pay { margin: 0 0 14px; }
 
-.fbj-pay .wc-block-components-radio-control__option {
-  display: block;
-  position: relative;
-  padding: 14px 16px 14px 46px;
-  border: 1px solid var(--co-line);
+.fbj-pay__method {
+  padding: 14px 16px;
+  border: 1px solid var(--co-orange);
+  border-left-width: 4px;
   border-radius: 8px;
-  margin: 0 0 10px;
-  cursor: pointer;
-  background: #fff;
-  transition: border-color .12s ease, background-color .12s ease;
-}
-.fbj-pay .wc-block-components-radio-control__option:last-child { margin-bottom: 0; }
-.fbj-pay .wc-block-components-radio-control__option:hover { border-color: var(--co-muted); }
-.fbj-pay .wc-block-components-radio-control__option-checked {
-  border-color: var(--co-orange);
   background: #FFF7F0;
-  box-shadow: inset 0 0 0 1px var(--co-orange);
 }
-.fbj-pay .wc-block-components-radio-control__input {
-  position: absolute;
-  left: 16px;
-  top: 16px;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--co-orange);
-}
-.fbj-pay .wc-block-components-radio-control__option:focus-within {
-  outline: 2px solid var(--co-orange);
-  outline-offset: 2px;
-}
-.fbj-pay .wc-block-components-radio-control__label-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-}
-.fbj-pay .wc-block-components-radio-control__label {
+.fbj-pay__label {
+  display: block;
   font-weight: 700;
   font-size: 16px;
   color: var(--co-navy);
 }
-.fbj-pay .wc-block-components-radio-control__secondary-label {
+.fbj-pay__aside {
+  display: block;
+  margin-top: 2px;
   font-size: 14px;
   color: var(--co-muted);
 }
-.fbj-pay .wc-block-components-radio-control__description {
-  display: block;
-  margin-top: 4px;
+.fbj-pay__desc {
+  margin: 6px 0 0;
   font-size: 14px;
-  line-height: 1.5;
-  color: var(--co-muted);
+  line-height: 1.55;
+  color: var(--co-navy);
 }
 
 .fbj-pay-note {
@@ -295,8 +271,8 @@
 .fbj-oc__actions a.is-ghost:hover { border-color: var(--co-navy); }
 .fbj-oc__actions a:focus-visible { outline: 2px solid var(--co-orange); outline-offset: 2px; }
 
-/* Why a field is being asked for, under the field. Phone stopped being
-   optional when the store started taking cash on delivery. */
+/* Why a field is being asked for, under the field. The phone is not optional:
+   api/order.js rejects a blank one, because the carrier needs a number. */
 .fbj-field-why {
   display: block;
   margin-top: 6px;

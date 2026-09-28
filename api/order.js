@@ -11,8 +11,9 @@
  * ── What this is ─────────────────────────────────────────────────────────────
  * The owner's decision, the same one taken on texasfootballuniforms.com: no
  * online payment gateway at all. An order is placed here and paid afterwards,
- * either cash to the driver on delivery or against a PayPal invoice the owner
- * sends by hand **after the design proof has been approved**. That ordering is
+ * against a PayPal invoice the owner sends by hand **after the design proof has
+ * been approved** — the one and only method since cash on delivery was
+ * withdrawn on 2026-09-24. That ordering is
  * deliberate: these are custom-made goods, and money taken before the buyer
  * has signed off a proof is money that loses a dispute. So there is no PayPal
  * SDK, no client id, no button and no redirect anywhere on this site.
@@ -33,11 +34,10 @@ export const config = { api: { bodyParser: false } };
 
 const SITE = 'https://floridabasketballjerseys.com';
 
-// Spelt out rather than a boolean so the order email, the confirmation email
-// and the buyer's own screen all say the same words.
 // One method, spelt out so the order email, the confirmation email and the
-// buyer's own screen all say the same words. Cash on delivery was withdrawn
-// by the owner on 2026-09-24: every payment is taken online.
+// buyer's own screen all say the same words. Cash on delivery was withdrawn by
+// the owner on 2026-09-24: every payment is taken online, and this map having
+// exactly one entry is what makes every other posted value a 400.
 const PAYMENT_METHODS = {
   paypal: {
     label: 'PayPal',
@@ -160,9 +160,16 @@ export default async function handler(req, res) {
     return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
   }
 
+  /* Not a default. An unknown method means the page that posted it is stale or
+   * somebody is bypassing the form, and quietly substituting the one method we
+   * do take would invoice a buyer who asked for something else. */
   const method = PAYMENT_METHODS[get('payment_method')];
   if (!method) {
-    return res.status(400).json({ success: false, message: 'Please choose how you would like to pay.' });
+    return res.status(400).json({
+      success: false,
+      message: 'Every order is paid by the PayPal invoice we email you after your proof is approved. '
+        + 'Please reload the checkout and place your order again.',
+    });
   }
 
   // The form offers the United States only, because free shipping is quoted for
@@ -263,17 +270,16 @@ export default async function handler(req, res) {
  * told nothing is charged yet needs the next five steps to be identical
  * wherever they read them.
  */
-function nextSteps(method) {
+function nextSteps() {
   const steps = [
     'We email you a free design proof — no charge, and nothing is produced until you are happy with it.',
     'You approve the design.',
   ];
   // The invoice is sent by hand, from PayPal, once the proof is signed off —
   // which is why it sits here and not at the end. Putting it after production
-  // would be a different promise from the one the checkout made.
-  if (method.label === 'PayPal') {
-    steps.push('We email you a PayPal invoice for the order total. You pay it in your own time — there is no card field and no payment button on this website.');
-  }
+  // would be a different promise from the one the checkout made. It is not
+  // conditional: there is one method, and it is this one.
+  steps.push('We email you a PayPal invoice for the order total. You pay it in your own time — there is no card field and no payment button on this website.');
   steps.push('Production takes 1 to 2 weeks after you approve the design.');
   steps.push('Free shipping to any address in the United States.');
   return steps;
@@ -298,7 +304,7 @@ Shipping to:
 ${address}
 
 What happens next
-${nextSteps(method).map((s, i) => `${i + 1}. ${s}`).join('\n')}
+${nextSteps().map((s, i) => `${i + 1}. ${s}`).join('\n')}
 
 Nothing has been charged and this website never takes a card payment.
 
@@ -316,7 +322,7 @@ function buyerHtml({ ref, name, method, priced, address }) {
     `<td style="padding:6px 12px 6px 0;text-align:right">${l.qty}</td>` +
     `<td style="padding:6px 12px 6px 0;text-align:right">${money(l.unit)}</td>` +
     `<td style="padding:6px 0;text-align:right">${money(l.total)}</td></tr>`).join('');
-  const steps = nextSteps(method)
+  const steps = nextSteps()
     .map((s) => `<li style="margin:0 0 6px">${esc(s)}</li>`).join('');
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1A2B3C">
 <p>Hi ${esc(name)},</p>

@@ -59,7 +59,7 @@ export function webpFor(src) {
 const BADGE_ALT = [
   [/dmca-badge/i, 'DMCA protected — site content is registered and monitored'],
   [/payments?\.png/i, 'Pay by Visa, Mastercard, American Express, JCB, Apple Pay or Google Pay'], //  (was: a PayPal invoice'],
-  [/payment-image/i, 'Pay online by PayPal or card over a secure connection'], // (was: cash on delivery or a PayPal invoice'],
+  [/payment-image/i, 'Pay online by PayPal or card over a secure connection'],
   [/secure-icons/i, 'Secure SSL encrypted connection'], // (was: payment details'],
 ];
 
