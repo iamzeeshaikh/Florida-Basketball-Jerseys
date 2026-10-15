@@ -5,7 +5,7 @@
 //
 // Every product enquiry carries the product name and the page it came from, so
 // the recipient always knows which jersey is being asked about.
-import { parseMultipart, transport, fromHeader, recipients, isEmail, render } from './_mail.js';
+import { parseMultipart, transport, fromHeader, recipients, isEmail, render, SPAM_TAG, replyAddress } from './_mail.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -35,8 +35,9 @@ export default async function handler(req, res) {
   const { fields, files } = parsed;
   const pageUrl = fields.page_url || '';
 
-  // Elementor's honeypot: accept silently so a bot gets no signal
-  if (fields[HONEYPOT]) return res.status(200).json({ success: true, message: 'The form was sent successfully.' });
+  // Spam checks only mark the subject; an enquiry is never dropped and the
+  // reply looks the same either way, so a bot gets no signal.
+  let suspect = Boolean(fields[HONEYPOT]);
 
   const isElementor = Object.keys(fields).some((k) => k.startsWith('form_fields['));
   let subject, rows, replyTo, name, email;
@@ -45,9 +46,10 @@ export default async function handler(req, res) {
     name = fields['form_fields[name]'] || '';
     email = fields['form_fields[email]'] || '';
     const phone = fields['form_fields[field_f54cfcb]'] || '';
-    if (!isEmail(email) || !phone) {
+    if (!String(email).trim() || !phone) {
       return res.status(400).json({ success: false, message: 'This field is required.' });
     }
+    if (!isEmail(email)) suspect = true;
     // referer_title is the product page's own <title>; the product name is the
     // part before the brand suffix
     const referer = fields.referer_title || '';
@@ -64,7 +66,7 @@ export default async function handler(req, res) {
       ['Product ID', fields.queried_id || ''],
       ['Form', 'Instant Quote'],
     ];
-    replyTo = isEmail(email) ? `${name || email} <${email}>` : undefined;
+    replyTo = replyAddress(name, email);
   } else {
     name = fields.name || '';
     email = fields.email || '';
@@ -74,9 +76,7 @@ export default async function handler(req, res) {
     if (!name || !email || !jerseyType || !quantity || !message) {
       return res.status(400).json({ success: false, message: 'Please fill in all required fields.' });
     }
-    if (!isEmail(email)) {
-      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
-    }
+    if (!isEmail(email)) suspect = true;
     const yn = (k) => (fields[k] ? 'Yes' : 'No');
     subject = 'New Quote Request - Florida Basketball Jerseys';
     rows = [
@@ -98,8 +98,9 @@ export default async function handler(req, res) {
       ['Page', pageUrl || 'https://floridabasketballjerseys.com/get-a-quote/'],
       ['Form', 'Get a Quote'],
     ];
-    replyTo = `${name} <${email}>`;
+    replyTo = replyAddress(name, email);
   }
+  if (suspect) subject = SPAM_TAG + subject;
 
   try {
     await transport().sendMail({

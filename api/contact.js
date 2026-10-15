@@ -2,7 +2,7 @@
 // handler only hid the form and revealed the success panel (the source comment
 // said "replace with actual form POST"). The markup, labels, validation and
 // success panel are unchanged; the submission is now actually delivered.
-import { parseMultipart, transport, fromHeader, recipients, isEmail, render } from './_mail.js';
+import { parseMultipart, transport, fromHeader, recipients, isEmail, render, SPAM_TAG, replyAddress } from './_mail.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -30,12 +30,12 @@ export default async function handler(req, res) {
       message: 'Please fill in all required fields (Name, Email, Program Type, and Message).',
     });
   }
-  if (!isEmail(email)) {
-    return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
-  }
+  // An unusable address never blocks the message: it is delivered marked,
+  // shown as typed, with no Reply-To.
+  const suspect = !isEmail(email);
 
   const yn = (k) => (fields[k] ? 'Yes' : 'No');
-  const subject = 'New Contact Message - Florida Basketball Jerseys';
+  const subject = `${suspect ? SPAM_TAG : ''}New Contact Message - Florida Basketball Jerseys`;
   const rows = [
     ['Full Name', name],
     ['Email', email],
@@ -60,7 +60,7 @@ export default async function handler(req, res) {
     await transport().sendMail({
       from: fromHeader(),
       to: recipients('CONTACT_TO'),
-      replyTo: `${name} <${email}>`,
+      replyTo: replyAddress(name, email),
       subject,
       ...render(subject, rows),
       attachments: files.map((f) => ({ filename: f.filename, content: f.content, contentType: f.contentType })),

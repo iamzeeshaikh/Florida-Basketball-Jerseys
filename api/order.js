@@ -27,7 +27,7 @@
  * line when it disagrees with ours. A store that invoices the number the page
  * sent it is a store anyone can buy from at any price.
  */
-import { parseMultipart, transport, fromHeader, recipients, isEmail, render, esc } from './_mail.js';
+import { parseMultipart, transport, fromHeader, recipients, isEmail, render, esc, SPAM_TAG, replyAddress, greetingName } from './_mail.js';
 import { MINIMUM_QTY, CURRENCY, PRODUCTS, tierFor, tierPrice } from './_catalog.js';
 
 export const config = { api: { bodyParser: false } };
@@ -142,11 +142,10 @@ export default async function handler(req, res) {
   }
   const { fields, files } = parsed;
 
-  // The honeypot, as on api/quote.js: a bot that fills it gets a success it can
-  // learn nothing from.
-  if (fields.website) {
-    return res.status(200).json({ success: true, reference: reference(), message: 'Order received.' });
-  }
+  // The honeypot, as on api/quote.js: a filled one is probably a bot, so the
+  // subject says so. The order is still delivered -- nothing is ever dropped --
+  // and the reply looks the same either way.
+  let suspect = Boolean(fields.website);
 
   const get = (k) => String(fields[k] ?? '').trim();
 
@@ -156,9 +155,10 @@ export default async function handler(req, res) {
   for (const [key, what] of REQUIRED) {
     if (!get(key)) return res.status(400).json({ success: false, message: `Please enter ${what}.` });
   }
-  if (!isEmail(get('email'))) {
-    return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
-  }
+  // An unusable address never blocks the order: it reaches the owner marked,
+  // shown as typed, and only the buyer's copy is skipped.
+  const emailOk = isEmail(get('email'));
+  if (!emailOk) suspect = true;
 
   /* Not a default. An unknown method means the page that posted it is stale or
    * somebody is bypassing the form, and quietly substituting the one method we
@@ -221,14 +221,14 @@ export default async function handler(req, res) {
     ['Placed from', get('page_url') || `${SITE}/checkout/`],
   ];
 
-  const subject = `New order ${ref} — ${money(priced.total)} — ${method.label} — Florida Basketball Jerseys`;
+  const subject = `${suspect ? SPAM_TAG : ''}New order ${ref} — ${money(priced.total)} — ${method.label} — Florida Basketball Jerseys`;
   const mail = transport();
 
   try {
     await mail.sendMail({
       from: fromHeader(),
       to: recipients('ORDER_TO'),
-      replyTo: `${name} <${email}>`,
+      replyTo: replyAddress(name, email),
       subject,
       ...render(subject, rows),
       attachments: files.map((f) => ({ filename: f.filename, content: f.content, contentType: f.contentType })),
@@ -241,16 +241,22 @@ export default async function handler(req, res) {
   // The buyer's copy. It is sent after the order is safely with us, and a
   // failure here is logged rather than returned: the order exists either way,
   // and telling somebody their order failed when it did not is the worse error.
-  try {
-    await mail.sendMail({
-      from: fromHeader(),
-      to: `${name} <${email}>`,
-      subject: `Your order ${ref} — Florida Basketball Jerseys`,
-      text: buyerText({ ref, name, method, priced, address, lineText }),
-      html: buyerHtml({ ref, name, method, priced, address }),
-    });
-  } catch (err) {
-    console.error('order confirmation to buyer failed:', err && err.message);
+  // It goes to one validated address and repeats only what this server knows
+  // -- the reference, the priced lines, the payment terms -- never the text
+  // the form was given, so nobody can use the checkout to send a message of
+  // their choosing to an inbox of their choosing. A marked order gets none.
+  if (!suspect) {
+    try {
+      await mail.sendMail({
+        from: fromHeader(),
+        to: email,
+        subject: `Your order ${ref} — Florida Basketball Jerseys`,
+        text: buyerText({ ref, name: greetingName(name), method, priced, lineText }),
+        html: buyerHtml({ ref, name: greetingName(name), method, priced }),
+      });
+    } catch (err) {
+      console.error('order confirmation to buyer failed:', err && err.message);
+    }
   }
 
   return res.status(200).json({
@@ -285,8 +291,8 @@ function nextSteps() {
   return steps;
 }
 
-function buyerText({ ref, name, method, priced, address, lineText }) {
-  return `Hi ${name},
+function buyerText({ ref, name, method, priced, lineText }) {
+  return `Hi${name ? ` ${name}` : ''},
 
 Thank you — we have your order.
 
@@ -299,9 +305,7 @@ ${lineText}
 Subtotal: ${money(priced.subtotal)}
 Shipping: Free (United States)
 Total: ${money(priced.total)}
-
-Shipping to:
-${address}
+Shipping: free to the United States address you gave us.
 
 What happens next
 ${nextSteps().map((s, i) => `${i + 1}. ${s}`).join('\n')}
@@ -316,7 +320,7 @@ ${SITE}
 `;
 }
 
-function buyerHtml({ ref, name, method, priced, address }) {
+function buyerHtml({ ref, name, method, priced }) {
   const lines = priced.lines.map((l) =>
     `<tr><td style="padding:6px 12px 6px 0">${esc(l.name)}</td>` +
     `<td style="padding:6px 12px 6px 0;text-align:right">${l.qty}</td>` +
@@ -325,7 +329,7 @@ function buyerHtml({ ref, name, method, priced, address }) {
   const steps = nextSteps()
     .map((s) => `<li style="margin:0 0 6px">${esc(s)}</li>`).join('');
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1A2B3C">
-<p>Hi ${esc(name)},</p>
+<p>Hi${name ? ` ${esc(name)}` : ''},</p>
 <p>Thank you — we have your order.</p>
 <p style="font-size:18px;margin:0 0 4px"><strong>Order reference: ${esc(ref)}</strong></p>
 <p style="margin:0 0 16px">Payment: <strong>${esc(method.label)}</strong> — ${esc(method.detail)}</p>
@@ -343,8 +347,7 @@ function buyerHtml({ ref, name, method, priced, address }) {
 <tr><td colspan="3" style="padding:2px 12px 0 0;text-align:right"><strong>Total</strong></td><td style="padding:2px 0 0;text-align:right"><strong>${money(priced.total)}</strong></td></tr>
 </tfoot>
 </table>
-<p style="margin:16px 0 4px"><strong>Shipping to</strong></p>
-<p style="margin:0 0 16px">${esc(address).replace(/\n/g, '<br>')}</p>
+<p style="margin:16px 0 16px">Shipping is free to the United States address you gave us.</p>
 <p style="margin:0 0 4px"><strong>What happens next</strong></p>
 <ol style="margin:0 0 16px;padding-left:20px">${steps}</ol>
 <p>Nothing has been charged, and this website never takes a card payment.</p>

@@ -55,8 +55,33 @@ export function recipients(envKey) {
   return list;
 }
 
+/** One plain address: no lists, no display names, nothing a header could split on. */
 export function isEmail(v) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
+  const e = String(v || '').trim();
+  return e.length <= 254 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(e);
+}
+
+/** Subject prefix for a submission a spam check flagged. It is never dropped:
+ *  the owner reads every enquiry, and only the sender's copy is withheld. */
+export const SPAM_TAG = '[Possible spam] ';
+
+/** Header-bound values never carry a line break. */
+export function headerSafe(v) {
+  return String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim();
+}
+
+/** Reply-To as a structured address, so nodemailer quotes the name itself;
+ *  nothing at all when the address is unusable. */
+export function replyAddress(name, email) {
+  if (!isEmail(email)) return undefined;
+  const n = headerSafe(name).slice(0, 80);
+  return n ? { name: n, address: String(email).trim() } : String(email).trim();
+}
+
+/** The greeting in a sender's copy: a first name reduced to letters, so it can
+ *  carry neither a link nor a message. */
+export function greetingName(name) {
+  return (headerSafe(name).replace(/[^\p{L}\p{M}\s'-]/gu, '').trim().split(/\s+/)[0] || '').slice(0, 40);
 }
 
 export function esc(s) {
