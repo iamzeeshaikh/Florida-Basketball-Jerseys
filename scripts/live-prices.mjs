@@ -41,9 +41,14 @@ for (const slug of slugs) {
    * since — the same inversion scripts/check-build.mjs already carries. */
   if (!/paypal invoice/i.test(flat)) probs.push('no payment statement');
   if (/cash on delivery/i.test(flat)) probs.push('offers cash on delivery, which the owner withdrew');
-  for (const badge of ['payments', 'payment-image', 'secure-icons', 'dmca']) {
-    if (!h.includes(badge)) probs.push(`trust badge ${badge} gone`);
+  /* 2026-10-16 (owner): the trust seals replaced the card-logo and DMCA
+   * images. No card is taken on this site, so a card logo coming back is a
+   * defect, and so is a page without the seals. */
+  if (!/trust-seals--light/.test(h)) probs.push('trust seals gone');
+  for (const needle of ['Secure Checkout', 'Satisfaction', 'Free Shipping', 'Free Mockup', 'We accept', 'PayPal']) {
+    if (!h.includes(needle)) probs.push(`trust seals lack "${needle}"`);
   }
+  if (/payments?\.png|payment-image\.jpe?g|secure-icons|dmca-badge/i.test(h)) probs.push('a card logo or third-party badge is back');
   if (/business days/i.test(flat)) probs.push('old turnaround copy');
   /* Rush orders are offered again (owner, 2026-09-28) — what may never appear
    * is a rush FIGURE or a rush FEE, i.e. a rush word and a promise in the same

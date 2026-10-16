@@ -74,16 +74,30 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
   await noScroll('/product/blue-basketball-jersey/');
   check(`${label} product page states 1–2 weeks`,
     (await page.locator('.fbj-buy__facts').innerText()).includes('1–2 weeks'));
-  /* Payment moved online on 2026-09-24 (owner): the invoice raised after proof
-   * approval is paid by PayPal or by card, so the card / PayPal / SSL badges
-   * the theme shipped are true again and are EXPECTED. These two checks still
-   * asserted the pre-2026-09-24 position — "no card logos", "exactly one badge,
-   * the DMCA one" — and had been failing at all four widths ever since. The
-   * same inversion scripts/check-build.mjs already carries. */
-  const trust = await page.locator('.fbj-buy__trust').innerHTML();
-  for (const badge of ['payments', 'payment-image', 'secure-icons', 'dmca']) {
-    check(`${label} product page keeps the ${badge} trust badge`, trust.includes(badge));
-  }
+  /* The trust seals (owner, 2026-10-16): under the Add to Cart area on the
+   * product page, under Proceed to Checkout in the cart and under Place Order
+   * at checkout — visible, not merely in the markup — and no card logo
+   * anywhere, because no card is taken on this site. */
+  const sealsOn = async (where) => {
+    const seals = page.locator('.trust-seals--light');
+    check(`${label} ${where} shows the trust seals`, await seals.count() === 1 && await seals.first().isVisible());
+    const text = await seals.first().innerText();
+    /* innerText breaks the PayPal mark into "Pay" / "Pal" (two flex items),
+     * so whitespace is collapsed before matching. */
+    const flat = text.replace(/\s+/g, ' ');
+    for (const needle of ['Secure Checkout', 'Satisfaction', 'Free Shipping', 'Free Mockup', 'We accept', /Pay\s?Pal/]) {
+      check(`${label} ${where} seals say "${needle}"`, needle instanceof RegExp ? needle.test(flat) : flat.includes(needle), flat);
+    }
+    check(`${label} ${where} carries no card logo`,
+      (await page.content()).match(/payments?\.png|payment-image\.jpe?g|secure-icons|dmca-badge/i) === null);
+  };
+  await sealsOn('product page');
+  const buyBox = await page.locator('.fbj-buy__add').boundingBox();
+  const sealBox = await page.locator('.fbj-buy .trust-seals--light').boundingBox();
+  check(`${label} the seals sit below Add to Cart`, buyBox && sealBox && sealBox.y > buyBox.y, { buyBox, sealBox });
+  check(`${label} the footer carries the dark seals`,
+    await page.locator('footer .trust-seals--dark').count() === 1
+    && await page.locator('.fbj-ftr-bottom-badges').count() === 0);
 
   /* The rush invitation, in the hero, under the turnaround chip. Swept off all
    * 42 product pages on 2026-09-19 with nothing to notice; the owner takes
@@ -105,6 +119,7 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
   check(`${label} cart charges the 15% tier (48 × $27.19)`, cartTotal.trim() === '$1,305.12' || cartTotal.trim() === '$1305.12', cartTotal);
   check(`${label} cart announces its contents`,
     (await page.locator('[data-fbj-live]').innerText()).includes('48 pieces'));
+  await sealsOn('cart');
 
   // 3. checkout
   await page.goto(`${BASE}/checkout/`, { waitUntil: 'networkidle' });
@@ -112,6 +127,7 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(400);
   await noScroll('/checkout/');
+  await sealsOn('checkout');
   /* One method since 2026-09-24, so this step STATES it. From 2026-09-24 to
    * 2026-09-28 it still shipped a two-option radio group with cash on delivery
    * preselected while api/order.js took PayPal only, and every buyer who left

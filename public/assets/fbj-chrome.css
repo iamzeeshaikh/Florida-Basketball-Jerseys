@@ -1571,3 +1571,59 @@
 .fbj-sg__all:hover { color: #F4700A; }
 @media (max-width: 1000px) { .fbj-sg__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .fbj-sg__grid { grid-template-columns: 1fr 1fr; gap: 12px; } .fbj-sg { padding: 48px 16px; } }
+
+/* ── Trust seals ──────────────────────────────────────────────────────────
+ * Four promises and the "We accept PayPal" mark, the block the owner asked
+ * for on 2026-10-16 to match californiasoccerjerseys.com. One source
+ * (src/data/trust-seals.html, see src/lib/trust-seals.js): light under the
+ * Add to Cart column, in the cart sidebar and under Place Order; dark in the
+ * footer's bottom bar, where it replaced the old Free Design / SSL / Florida
+ * Focused pills so no promise is printed twice. This file is on every page,
+ * so the rules live here rather than in each page's own stylesheet.
+ * Colours are the site's own: navy #0B1F3A, orange #F4700A, DM Sans. */
+.trust-seals { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%;
+  font-family: 'DM Sans', 'DM Sans Fallback', sans-serif; box-sizing: border-box; }
+.trust-seals *, .trust-seals *::before, .trust-seals *::after { box-sizing: border-box; }
+.seal-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 22px; }
+.seal { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.seal-ring { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; flex-shrink: 0; border: 2px dashed currentColor; }
+.seal-ring svg { width: 22px; height: 22px; }
+.seal-t { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.seal-t strong { font-size: 13px; font-weight: 700; letter-spacing: .01em; }
+.seal-t small { font-size: 11.5px; line-height: 1.3; }
+.pay-accept { display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1; }
+.pp-mark { display: inline-flex; font-weight: 800; font-style: italic; font-size: 17px; letter-spacing: -.02em; line-height: 1; }
+.pp-a { color: #003087; }
+.pp-b { color: #009CDE; }
+
+/* light: product column, cart sidebar, checkout */
+.trust-seals--light { margin-top: 18px; padding: 16px; border: 1px solid #E2E8F0; border-radius: 12px; background: #F5F7FA; }
+.trust-seals--light .seal { color: #0B1F3A; }
+.trust-seals--light .seal-ring { color: #F4700A; background: #fff; }
+.trust-seals--light .seal-t small, .trust-seals--light .pay-accept { color: #5A7A96; }
+.trust-seals--light .seal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.fbj-buy .trust-seals--light { margin-top: 16px; }
+.fbj-buy .seal-row { gap: 10px 16px; }
+.wc-block-cart__sidebar .trust-seals--light,
+.wc-block-checkout__form .trust-seals--light { margin-top: 18px; }
+@media (max-width: 400px) {
+  .trust-seals--light .seal-row { grid-template-columns: 1fr; }
+}
+
+/* dark: the footer's bottom bar */
+.fbj-ftr-bottom .trust-seals--dark { order: -1; flex: 0 0 100%; padding: 0 0 18px; margin: 0 0 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, .12); }
+.trust-seals--dark .seal { color: rgba(255, 255, 255, .78); }
+.trust-seals--dark .seal-ring { color: #FF8C2A; }
+.trust-seals--dark .seal-t strong { color: #fff; }
+.trust-seals--dark .seal-t small, .trust-seals--dark .pay-accept { color: #B9C7D6; }
+.trust-seals--dark .pp-a { color: #fff; }
+.trust-seals--dark .pp-b { color: #4FC3F7; }
+@media (max-width: 640px) {
+  /* two tidy columns instead of a 2-1-1 wrap on phones */
+  .trust-seals--dark .seal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; justify-items: start; width: 100%; max-width: 420px; }
+}
+@media (max-width: 400px) {
+  .trust-seals--dark .seal-row { grid-template-columns: 1fr; }
+}

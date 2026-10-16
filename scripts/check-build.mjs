@@ -50,6 +50,7 @@ const NO_MINIMUM = /no\s+(?:strict\s+)?minimums?\b/i;
 
 // The family NO_MINIMUM turned out to be. Shared with scripts/live-check.mjs.
 import { SUB_TEN } from './sub-ten.mjs';
+import { SEAL_MARKERS } from '../src/lib/trust-seals.js';
 
 // The tiers the price card, the stepper and the cart all use. Written out here
 // rather than imported so this file checks the SHIPPED numbers rather than
@@ -403,15 +404,20 @@ for (const file of pages) {
     if (!html.includes('id="fbj-qa-title"')) problems.push(`${route} — no Quick Answers block`);
     if (!html.includes('data-fbj-gallery')) problems.push(`${route} — no gallery`);
 
-    /* ── Payment badges and how an order is paid ───────────────────────────
+    /* ── Trust seals and how an order is paid ──────────────────────────────
      *
-     * Payment moved online on 2026-09-24 (owner): the invoice that follows
-     * proof approval is paid by PayPal or by card, so the card, PayPal and SSL
-     * badges the theme shipped are true again and are expected on the page.
-     * The DMCA badge is real and stays. What must NOT come back is a claim
-     * that the site charges a card at checkout — it does not. */
-    for (const badge of ['payments', 'payment-image', 'secure-icons', 'dmca']) {
-      if (!html.includes(badge)) problems.push(`${route} — trust badge ${badge} is missing`);
+     * From 2026-10-16 (owner) every product page carries the trust seals
+     * (src/lib/trust-seals.js) under the Add to Cart area: Secure Checkout,
+     * Satisfaction Guarantee, Free Shipping, Free Mockup and "We accept
+     * PayPal". The card-logo strips and the DMCA badge the theme shipped are
+     * gone and must stay gone: no card is taken on this site, and no
+     * third-party seal is shown. */
+    if (!/<div class="trust-seals trust-seals--light"/.test(html)) problems.push(`${route} — the trust seals are missing`);
+    for (const needle of SEAL_MARKERS) {
+      if (!html.includes(needle)) problems.push(`${route} — trust seals lack "${needle}"`);
+    }
+    for (const logo of [/payments?\.png/i, /payment-image\.jpe?g/i, /secure-icons/i, /dmca-badge/i]) {
+      if (logo.test(html)) problems.push(`${route} — a card-logo or third-party badge is back (${logo})`);
     }
     if (/cash on delivery/i.test(flat)) problems.push(`${route} — offers cash on delivery, which the owner withdrew`);
     if (!html.includes('fbj-buy__trust-list')) problems.push(`${route} — the honest trust list is missing`);
@@ -670,6 +676,15 @@ for (const [file, label] of [['public/assets/fbj-product-hero.js', 'the product 
 {
   const templates = JSON.parse(fs.readFileSync(path.join(DIST, 'assets/cart-templates.json'), 'utf8'));
   const checkout = templates.checkout ?? '';
+  /* The trust seals (owner, 2026-10-16) sit under Place Order and under
+   * Proceed to Checkout. Both panels are hydrated from this JSON, so the JSON
+   * is the only place the claim can be checked. */
+  for (const [name, tpl] of [['checkout', checkout], ['filled cart', templates.filled ?? '']]) {
+    if (!tpl.includes('trust-seals--light')) problems.push(`${name} template — the trust seals are missing`);
+    for (const needle of SEAL_MARKERS) {
+      if (!tpl.includes(needle)) problems.push(`${name} template — trust seals lack "${needle}"`);
+    }
+  }
   const must = [
     ['data-fbj-payment-method="paypal"', 'the machine-readable payment method'],
     ['fbj-pay__label', 'the payment statement'],

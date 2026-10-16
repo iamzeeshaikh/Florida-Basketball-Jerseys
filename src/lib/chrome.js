@@ -2,6 +2,7 @@ import chrome from '../data/chrome.json';
 import { rewrite, dropFontImports, trailingSlashLinks } from './site.js';
 import { enhanceImages } from './images.js';
 import { enhanceHeader } from './nav.js';
+import { trustSeals } from './trust-seals.js';
 
 // The header and footer each inlined a <style> block — 10,024 and 8,950 bytes —
 // into all 76 pages. They now live in /assets/fbj-chrome.css, requested once and
@@ -76,6 +77,28 @@ function dropHours(html) {
   return html;
 }
 
+/**
+ * The footer's bottom bar carried four pills — Free Design, Free Florida
+ * Shipping, SSL Secured, Florida Focused. From 2026-10-16 (owner) every page
+ * carries the trust seals instead, and the same promise is not to be printed
+ * twice, so the pill bar is replaced by the dark seals block in place.
+ * Depth-counted to the wrapper's own closing tag, as dropHours() does.
+ */
+function sealsInFooter(html) {
+  if (!html) return html;
+  const start = html.indexOf('<div class="fbj-ftr-bottom-badges">');
+  if (start < 0) return html;
+  const tag = /<div\b|<\/div>/g;
+  tag.lastIndex = start;
+  let depth = 0;
+  let m;
+  while ((m = tag.exec(html)) !== null) {
+    depth += m[0] === '</div>' ? -1 : 1;
+    if (depth === 0) return html.slice(0, start) + trustSeals('dark') + html.slice(m.index + m[0].length);
+  }
+  return html;
+}
+
 const TAG_SPLIT = /(<[^>]+>)/;
 const tokens = {
   header: chrome.header.split(TAG_SPLIT),
@@ -94,7 +117,7 @@ const forRegion = (name) => (name === 'header' ? enhanceHeader : (x) => x);
 export function region(name, page) {
   const diff = page.chromeDiff?.[name];
   const finish = (html) => trailingSlashLinks(enhanceImages(forRegion(name)(
-    dropHours(addDesigner(stripChromeStyles(dropFontImports(rewrite(html))))))));
+    sealsInFooter(dropHours(addDesigner(stripChromeStyles(dropFontImports(rewrite(html)))))))));
   if (!diff) return finish(chrome[name]);
   const out = tokens[name].slice();
   for (const [i, tag] of Object.entries(diff)) out[i] = tag;

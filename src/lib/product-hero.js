@@ -37,6 +37,7 @@ import catalogue from '../data/catalogue.json';
 import productContent from '../data/product-content.json';
 import { priceOf, money, tierRows, tierPrice, MINIMUM_QTY, PRICE_NOTE } from './prices.js';
 import { PROD_ORIGIN } from './site.js';
+import { trustSeals } from './trust-seals.js';
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -114,32 +115,13 @@ function quoteWidget(hero) {
  *
  * WordPress shipped four images under the quote form: a DMCA protection badge,
  * a Visa/Mastercard/Amex strip, a second card-logo image, and a "secure
- * checkout" padlock set. Three of those four advertised a card checkout this
- * store has never had — there was no payment gateway on the live site and
- * there is no gateway now, by the owner's decision. A padlock over a checkout
- * Payment is taken online from 2026-09-24 (owner): the invoice that follows
- * proof approval is paid by PayPal or by card, so the card and wallet logos
- * the theme shipped are true again and are shown beside the DMCA badge.
+ * checkout" padlock set. They were kept through two reversals of the payment
+ * decision and are gone for good from 2026-10-16 (owner): no card is taken on
+ * this site, so no card logo may appear, and no third-party seal or
+ * membership badge either. In their place the buy column carries the trust
+ * seals from src/lib/trust-seals.js — the same block as
+ * californiasoccerjerseys.com — directly under the Add to Cart area.
  */
-const BADGE_ALT = [
-  [/dmca/i, 'DMCA protected — our designs and photography are registered'],
-  [/payments?[-.]/i, 'Pay by Visa, Mastercard, American Express, JCB, Apple Pay or Google Pay'],
-  [/payment-image/i, 'Pay online by PayPal or card over a secure connection'],
-  [/secure-icons/i, 'Secure SSL encrypted connection'],
-];
-
-function trustBadges(hero) {
-  const at = hero.indexOf('<div class="elementor-element elementor-element-45bca6a');
-  if (at < 0) return '';
-  const imgs = hero.slice(at).match(/<img\b[^>]*>/g) || [];
-  // The capture left alt="" on every one of them, which tells a screen reader
-  // to ignore an image that carries meaning.
-  return imgs.map((img) => {
-    const hit = BADGE_ALT.find(([re]) => re.test(img));
-    if (!hit) return '';
-    return img.replace(/\salt="[^"]*"/, '').replace(/<img\b/, `<img alt="${hit[1]}"`);
-  }).join('');
-}
 
 /** WooCommerce's own add-to-cart id, off the button the template shipped. */
 function productId(hero, slug) {
@@ -360,7 +342,7 @@ function sizeChartModal(slug, title) {
     </div>`;
 }
 
-function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
+function buyColumn({ title, slug, base, id, short, quoteForm }) {
   const unit = unitWord(slug);
   const one = singularUnit(slug);
   const waText = encodeURIComponent(
@@ -403,6 +385,8 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
           <a class="fbj-btn fbj-btn--ghost" href="tel:${PHONE_E164}">${I.phone}<span>${PHONE_TEXT}</span></a>
         </div>
 
+        ${trustSeals('light')}
+
         ${facts(slug)}
 
         ${description(short)}
@@ -421,9 +405,6 @@ function buyColumn({ title, slug, base, id, short, quoteForm, badges }) {
             <li><strong>Free shipping</strong> to every address in every city in Florida</li>
             <li><strong>Minimum ${MINIMUM_QTY} ${esc(unit)}</strong>, with the team discount starting at 12</li>
           </ul>
-          <div class="fbj-buy__trust-row">
-            ${badges}
-          </div>
         </div>
       </div>`;
 }
@@ -578,7 +559,6 @@ export function productHero(html, slug) {
         id: productId(old, slug),
         short: shortDescription(old),
         quoteForm: quoteWidget(old),
-        badges: trustBadges(old),
       })}
       </div>
     </div>
