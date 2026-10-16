@@ -58,8 +58,8 @@ export function webpFor(src) {
 // page that a screen reader got wrong.
 const BADGE_ALT = [
   [/dmca-badge/i, 'DMCA protected — site content is registered and monitored'],
-  [/payments?\.png/i, 'Pay by Visa, Mastercard, American Express, JCB, Apple Pay or Google Pay'], //  (was: a PayPal invoice'],
-  [/payment-image/i, 'Pay online by PayPal or card over a secure connection'],
+  [/payments?\.png/i, 'Payment is by PayPal invoice after your proof is approved'],
+  [/payment-image/i, 'Payment is by PayPal invoice after your proof is approved'],
   [/secure-icons/i, 'Secure SSL encrypted connection'], // (was: payment details'],
 ];
 

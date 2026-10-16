@@ -461,8 +461,8 @@ export function quickAnswers(slug, title) {
     },
     {
       q: 'How do we pay?',
-      a: 'Online, after you approve your design proof: we email a PayPal invoice you can pay '
-        + 'by PayPal or by card. Nothing is due before you have seen and approved the proof, '
+      a: 'Online, after you approve your design proof: we email a PayPal invoice, and you pay '
+        + 'it through PayPal. Nothing is due before you have seen and approved the proof, '
         + 'and no card or bank details are asked for or stored on this website.',
     },
     {

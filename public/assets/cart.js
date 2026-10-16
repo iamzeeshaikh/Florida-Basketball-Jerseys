@@ -15,9 +15,9 @@
  *
  * The owner's decision is that there is no online gateway and never will be:
  * an order is placed here and paid afterwards, against a PayPal invoice the
- * owner emails once the design proof is approved. Cash on delivery was
- * withdrawn on 2026-09-24 and bank transfer on 2026-09-19, so there is exactly
- * one method and nothing to choose. "Place Order" now posts the cart to
+ * owner emails once the design proof is approved. Since 2026-10-16 (owner) the
+ * PayPal invoice is the only method, so there is exactly one and nothing to
+ * choose. "Place Order" now posts the cart to
  * /api/order/, which re-prices every line server-side, emails the order and the
  * buyer's confirmation, and hands back a reference. No card field exists
  * anywhere in this file, and none ever should.

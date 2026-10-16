@@ -41,7 +41,7 @@ const SITE = 'https://floridabasketballjerseys.com';
 const PAYMENT_METHODS = {
   paypal: {
     label: 'PayPal',
-    detail: 'We email you a PayPal invoice once you approve your design proof. Pay it by PayPal or by card.',
+    detail: 'We email you a PayPal invoice once you approve your design proof, and you pay it through PayPal.',
     banner: 'PayPal \u2014 invoice after proof approval',
   },
 };

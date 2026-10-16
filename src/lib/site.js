@@ -225,7 +225,7 @@ export function markPriceAsFrom(html) {
  *   seller  the business named in the brand block and the footer
  *   acceptedPaymentMethod  the one the checkout actually offers, and only
  *                          that one: a PayPal invoice sent after the design
- *                          proof is approved, payable by PayPal or by card.
+ *                          proof is approved, paid through PayPal.
  *                          Cash on delivery was withdrawn on 2026-09-24 and is
  *                          no longer claimed here.
  *   hasMerchantReturnPolicy  /refund-policy/: custom orders cannot be returned
@@ -279,7 +279,7 @@ export function merchantOffer(head) {
       availability: o.availability || 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition',
       // Payment is online and follows proof approval: a PayPal invoice, paid
-      // by PayPal or by card. See api/order.js.
+      // through PayPal (owner, 2026-10-16: PayPal invoice only). See api/order.js.
       acceptedPaymentMethod: [
         'http://purl.org/goodrelations/v1#PayPal',
         'http://purl.org/goodrelations/v1#ByInvoice',

@@ -198,11 +198,10 @@ for (const [label, width, height] of [['mobile-360', 360, 800], ['mobile-390', 3
   check(`${label} the cart is emptied`,
     (await page.evaluate(() => localStorage.getItem('fbj_cart'))) === '[]');
   const payStep = await page.locator('[data-fbj-pay-step]').innerText();
-  /* The wording changed with the 2026-09-24 move to online payment: the step
-   * now reads "You pay the invoice … by PayPal or card". This matched the old
-   * literal "PayPal invoice" and had been failing since. */
+  /* 2026-09-24: online payment, the step reads "You pay the invoice … by PayPal".
+   * 2026-10-16 (owner): PayPal invoice ONLY — "or card" is gone and must stay gone. */
   check(`${label} the PayPal wording is used`,
-    /you pay the invoice/i.test(payStep) && /paypal or card/i.test(payStep), payStep);
+    /you pay the invoice/i.test(payStep) && /paypal/i.test(payStep) && !/\bor (?:by )?card\b/i.test(payStep), payStep);
   const confirmText = await page.locator('#order-confirmed').innerText();
   check(`${label} the confirmation never offers a bank transfer`,
     !/bank[\s-]?transfer/i.test(confirmText));
