@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "node scripts/serve.mjs"
+    "preview": "node scripts/serve.mjs",
+    "feed": "node scripts/build-merchant-feed.mjs"
   },
   "dependencies": {
     "astro": "^7.2.1",
