@@ -29,7 +29,7 @@ const out = {
   currency: 'USD',
   minimumPieces: 10,
   note: 'Starting price per piece at the 10-piece minimum for this rate. Final price '
-    + 'depends on quantity, fabric and decoration, and is confirmed in your written quote.',
+    + 'depends on quantity, fabric and decoration, and is confirmed in your custom quote.',
   products,
 };
 fs.writeFileSync('src/data/prices.json', `${JSON.stringify(out, null, 2)}\n`);

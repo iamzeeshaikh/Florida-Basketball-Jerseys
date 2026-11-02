@@ -432,7 +432,7 @@ export function quickAnswers(slug, title) {
       a: `${money(base)} per ${one} at the ${MINIMUM_QTY}-piece minimum, `
         + `${money(rows[1].price)} each from 12, ${money(rows[2].price)} from 24, `
         + `${money(rows[3].price)} from 48 and ${money(rows[4].price)} from 100. `
-        + 'The final price depends on quantity, fabric and decoration, and is confirmed in your written quote.',
+        + 'The final price depends on quantity, fabric and decoration, and is confirmed in your custom quote.',
     },
     {
       q: 'What is the minimum order?',

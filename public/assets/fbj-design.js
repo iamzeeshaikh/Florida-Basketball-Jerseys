@@ -154,7 +154,7 @@
         est.innerHTML = '<span>Estimate</span><strong>' + money(unit * q) + '</strong>'
           + '<small>' + q + ' &times; ' + money(unit)
           + (off ? ' (' + off + '% team discount)' : '')
-          + ' · decoration, fabric and extras are confirmed in your written quote</small>';
+          + ' · decoration, fabric and extras are confirmed in your custom quote</small>';
         // cart.js owns adding to the cart: it listens for clicks on any link
         // carrying ?add-to-cart= and floors the quantity at the minimum.
         cart.hidden = false;
