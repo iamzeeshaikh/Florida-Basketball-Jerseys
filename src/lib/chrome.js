@@ -47,6 +47,22 @@ function addDesigner(html) {
 
 
 /**
+ * A link to our Trustpilot profile, in the footer's Company column, so a
+ * customer who wants to leave a review can find where (owner, 30 Nov 2026).
+ * A plain link: no rating or count is shown, because the profile is new.
+ */
+function addTrustpilot(html) {
+  if (!html || html.includes('trustpilot.com/review/')) return html;
+  const anchor = '<a href="/how-it-works" class="fbj-ftr-col-link">How It Works</a>';
+  const i = html.indexOf(anchor);
+  if (i < 0) return html;
+  const at = i + anchor.length;
+  return html.slice(0, at)
+    + '\n          <a href="https://www.trustpilot.com/review/floridabasketballjerseys.com" class="fbj-ftr-col-link" target="_blank" rel="noopener">Review us on Trustpilot</a>'
+    + html.slice(at);
+}
+
+/**
  * Remove the opening-hours line from the footer's contact column.
  *
  * "Mon - Fri: 9am - 6pm EST / Sat: 10am - 3pm EST" was the one claim in the
@@ -117,7 +133,7 @@ const forRegion = (name) => (name === 'header' ? enhanceHeader : (x) => x);
 export function region(name, page) {
   const diff = page.chromeDiff?.[name];
   const finish = (html) => trailingSlashLinks(enhanceImages(forRegion(name)(
-    sealsInFooter(dropHours(addDesigner(stripChromeStyles(dropFontImports(rewrite(html)))))))));
+    sealsInFooter(dropHours(addTrustpilot(addDesigner(stripChromeStyles(dropFontImports(rewrite(html))))))))));
   if (!diff) return finish(chrome[name]);
   const out = tokens[name].slice();
   for (const [i, tag] of Object.entries(diff)) out[i] = tag;
