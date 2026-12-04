@@ -42,6 +42,7 @@ OVERRIDE_LASTMOD = os.environ.get("SITEMAP_LASTMOD") or None
 CANONICAL = re.compile(r'rel=["\']canonical["\'][^>]*href=["\']([^"\']+)', re.I)
 CANONICAL_ALT = re.compile(r'href=["\']([^"\']+)["\'][^>]*rel=["\']canonical', re.I)
 NOINDEX = re.compile(r'name=["\']robots["\'][^>]*content=["\'][^"\']*noindex', re.I)
+TRANSACTIONAL = re.compile(r"^/(cart|my-account|checkout|order-received|order-confirmed|thank-you|thankyou|wishlist)(/|$)", re.I)
 MODIFIED = re.compile(r'property=["\']article:modified_time["\'][^>]*content=["\']([^"\']+)', re.I)
 
 
@@ -71,6 +72,10 @@ def pages():
             continue
         url = m.group(1)
         if not url.startswith(SITE + "/"):
+            continue
+        # Order and form-confirmation screens are never search landing pages,
+        # even if a robots tag goes missing from one of them.
+        if TRANSACTIONAL.match(urllib.parse.urlparse(url).path):
             continue
         mod = MODIFIED.search(html)
         # A canonical shared by two case-variants is written once; either copy
