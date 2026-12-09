@@ -27,18 +27,24 @@ const related = (post.related || [])
   .filter(Boolean)
   .slice(0, 3);
 
+// Featured image: an optional site-relative path in the post's `image` field.
+// It feeds og:image and the BlogPosting image; without one the site-wide
+// share card is used, as before.
+const imageUrl = `${PROD_ORIGIN}${post.image || '/og-default.jpg'}`;
+
 const articleSchema = {
   '@context': 'https://schema.org',
   '@type': 'BlogPosting',
   headline: post.title,
   description: post.description,
+  image: imageUrl,
   datePublished: post.date,
   dateModified: post.date,
   author: { '@type': 'Organization', name: 'Florida Basketball Jerseys' },
   publisher: {
     '@type': 'Organization',
     name: 'Florida Basketball Jerseys',
-    logo: { '@type': 'ImageObject', url: `${PROD_ORIGIN}/logo.png` },
+    logo: { '@type': 'ImageObject', url: `${PROD_ORIGIN}/wp-content/uploads/2026/04/Orange-and-navy-basketball-logo-1-1.png` },
   },
   mainEntityOfPage: { '@type': 'WebPage', '@id': `${PROD_ORIGIN}${route}` },
   articleSection: post.topic,
@@ -54,7 +60,7 @@ const readDate = new Date(post.date).toLocaleDateString('en-US', {
   year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC',
 });
 ---
-<Shell page={page}>
+<Shell page={page} ogImage={imageUrl}>
   <article class="fbj-bl-wrap">
 
     <header class="fbj-bl-head">
@@ -72,11 +78,23 @@ const readDate = new Date(post.date).toLocaleDateString('en-US', {
 
     <div class="fbj-bl-body">
       <div class="fbj-bl-narrow">
+        <div class="fbj-bl-prose">
         {post.sections.map((s) => (
           <>
             {s.h2 && <h2 set:html={s.h2} />}
             {(s.paras || []).map((p) => <p set:html={p} />)}
             {s.list && <ul>{s.list.map((li) => <li set:html={li} />)}</ul>}
+            {s.steps && <ol>{s.steps.map((li) => <li set:html={li} />)}</ol>}
+            {s.table && (
+              <div class="fbj-bl-table">
+                <table>
+                  {s.table.caption && <caption set:html={s.table.caption} />}
+                  <thead><tr>{s.table.head.map((c) => <th scope="col" set:html={c} />)}</tr></thead>
+                  <tbody>{s.table.rows.map((r) => <tr>{r.map((c) => <td set:html={c} />)}</tr>)}</tbody>
+                </table>
+              </div>
+            )}
+            {(s.after || []).map((p) => <p set:html={p} />)}
             {s.pull && <div class="fbj-bl-pull"><p set:html={s.pull} /></div>}
           </>
         ))}
@@ -92,6 +110,7 @@ const readDate = new Date(post.date).toLocaleDateString('en-US', {
             ))}
           </section>
         )}
+        </div>
 
         {related.length > 0 && (
           <section class="fbj-bl-more">

@@ -80,3 +80,13 @@
   .fbj-bl-body { padding: 38px 0 12px; }
   .fbj-bl-body p, .fbj-bl-body li { font-size: 16px; }
 }
+
+/* Ordered lists and tables inside a post body (sections[].steps / .table). */
+.fbj-bl-body ol { margin: 0 0 18px; padding-left: 24px; }
+.fbj-bl-body ol li::marker { color: var(--bl-orange); font-weight: 700; }
+.fbj-bl-table { overflow-x: auto; margin: 22px 0 26px; border: 1px solid var(--bl-line); border-radius: 10px; }
+.fbj-bl-table table { width: 100%; border-collapse: collapse; font-size: 15.5px; line-height: 1.5; color: #33475B; }
+.fbj-bl-table caption { caption-side: top; text-align: left; padding: 12px 16px 0; font-size: 14px; color: var(--bl-slate); }
+.fbj-bl-table th { background: var(--bl-navy); color: #fff; text-align: left; font-weight: 600; padding: 11px 16px; white-space: nowrap; }
+.fbj-bl-table td { padding: 11px 16px; border-top: 1px solid var(--bl-line); vertical-align: top; }
+.fbj-bl-table tbody tr:nth-child(even) td { background: var(--bl-tint); }
