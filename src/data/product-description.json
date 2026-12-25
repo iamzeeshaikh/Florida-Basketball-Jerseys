@@ -234,6 +234,42 @@
     "lede": "Blue is the most common team color in American basketball and the one most often ordered wrong. Not because the dye misses, but because <strong>\"blue\" on an order form is not an instruction</strong> — royal, navy, columbia, cobalt, teal-leaning and the deep near-black blue most schools call navy are all blue, and two of them next to each other look like a mistake.",
     "sections": [
       {
+        "h3": "Royal, navy or light blue: which one fits your team?",
+        "blocks": [
+          {
+            "kind": "table",
+            "cols": [
+              "Shade",
+              "Numbers that read well",
+              "Works best as"
+            ],
+            "rows": [
+              [
+                "Royal blue",
+                "White or yellow",
+                "Main set for rec and youth teams"
+              ],
+              [
+                "Navy blue",
+                "White, gold or a bright accent",
+                "Dark road set"
+              ],
+              [
+                "Light blue",
+                "Navy or another dark color",
+                "Light home set"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": [
+              "Matching jerseys you already own? Send a Pantone number or one jersey from the set. The words \"royal blue\" cover a range of shades."
+            ]
+          }
+        ]
+      },
+      {
         "h3": "The six that matter",
         "blocks": [
           {
@@ -2959,6 +2995,57 @@
     "lede": "A blank jersey is the fastest and cheapest garment we make, and for several situations it is also the correct one rather than the compromise. <strong>Knowing which situations those are</strong> is worth more than the price difference, because ordering blanks for the wrong reason costs more than ordering decorated kit would have.",
     "sections": [
       {
+        "h3": "Buying plain basketball jerseys wholesale",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": [
+              "The discount depends on the total number of jerseys, so mixed sizes and colors count together."
+            ]
+          },
+          {
+            "kind": "table",
+            "cols": [
+              "Jerseys in the order",
+              "Discount per jersey"
+            ],
+            "rows": [
+              [
+                "10–11",
+                "Base price"
+              ],
+              [
+                "12–23",
+                "5% off"
+              ],
+              [
+                "24–47",
+                "10% off"
+              ],
+              [
+                "48–99",
+                "15% off"
+              ],
+              [
+                "100+",
+                "20% off"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "h3": "Need blank basketball uniforms, not just the jersey?",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": [
+              "Ask for shorts in the same quote. Tell us the jersey color and whether the shorts should match it or contrast with it, and list both sizes for each set."
+            ]
+          }
+        ]
+      },
+      {
         "h3": "The five reasons teams order them",
         "blocks": [
           {
@@ -3076,6 +3163,53 @@
     "h2": "Solid Color, No Pattern, and Why Teams Choose It",
     "lede": "A plain jersey is a single solid color with numbers and nothing else — no panels, no piping, no gradient, no pattern. It is the most common request from programs that have seen what a busy design looks like from the back row, and <strong>it is a deliberate choice far more often than a budget one.</strong>",
     "sections": [
+      {
+        "h3": "Plain or blank: which jersey do you need?",
+        "blocks": [
+          {
+            "kind": "table",
+            "cols": [
+              "",
+              "Plain jersey",
+              "Blank jersey"
+            ],
+            "rows": [
+              [
+                "Color",
+                "One solid color",
+                "One solid color"
+              ],
+              [
+                "Numbers",
+                "Added by us",
+                "None"
+              ],
+              [
+                "Ready to play in",
+                "Yes",
+                "After you decorate it"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": [
+              "Doing the printing yourself? See our <a href=\"/product/blank-basketball-jerseys/\">blank basketball jerseys for printing</a>."
+            ]
+          }
+        ]
+      },
+      {
+        "h3": "Plain white basketball jerseys",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": [
+              "White is the usual home color and takes almost any number color. Choose a dark number for the clearest contrast, and use the trim to bring in your team color."
+            ]
+          }
+        ]
+      },
       {
         "h3": "Why a plain jersey reads better at distance",
         "blocks": [

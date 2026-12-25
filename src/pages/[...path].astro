@@ -18,6 +18,7 @@ import { enhanceImages } from '../lib/images.js';
 import Shell from '../layouts/Shell.astro';
 import QuickQuote from '../components/QuickQuote.astro';
 import { designTool } from '../lib/design-tool.js';
+import { applyProductIntro } from '../lib/product-intro.js';
 
 export function getStaticPaths() {
   // 404 is emitted by src/pages/404.astro so the host can serve it as the
@@ -82,9 +83,10 @@ const body = productSlug
 
 // applyPrices replaces WooCommerce's $4.00 placeholder on every product tile
 // before markPriceAsFrom labels the amount as a starting rate.
-const html = trailingSlashLinks(repointDeadLinks(markPriceAsFrom(applyPrices(dropEntranceAnimations(enhanceImages(
+const builtHtml = trailingSlashLinks(repointDeadLinks(markPriceAsFrom(applyPrices(dropEntranceAnimations(enhanceImages(
   body,
 )))), page.route, sitemapLinks));
+const html = applyProductIntro(builtHtml, productSlug);
 
 // Structured data is derived from the FINISHED html, after the sections have
 // been filled — so the markup describes the page that is actually served
@@ -104,7 +106,7 @@ function insertStyleGrid(html) {
 
 const isHome = page.route === '/';
 const showQuickQuote = Boolean(productSlug) || isCategory || isHome;
-const pageTitle = pageTitleFrom(html);
+const pageTitle = pageTitleFrom(builtHtml);
 
 // The designer goes on the product page itself, not only on its own page: the
 // visitor closest to ordering was the one with no way to see what they were
@@ -136,7 +138,7 @@ const jsonLd = schemaTags([
     : hasPageFaqs(page.route) ? pageFaqs(page.route)
     : productSlug ? quickAnswers(productSlug, pageTitle).concat(faqs)
     : faqs),
-  breadcrumbSchema(page.route, pageTitleFrom(html)),
+  breadcrumbSchema(page.route, pageTitle),
 ]);
 ---
 <Shell page={page} ogImage={firstImage(html)} lcpImage={productSlug ? heroImage(html) : null}>

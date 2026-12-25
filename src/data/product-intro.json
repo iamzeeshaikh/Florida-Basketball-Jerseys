@@ -1,0 +1,44 @@
+{
+  "blank-basketball-jerseys": {
+    "h1": "Blank Basketball Jerseys Wholesale",
+    "lead": "Plain basketball jerseys with nothing printed on them, sold in bulk to teams, camps and print shops. Pick the color, fabric and sizes, then decorate them your way. Orders start at 10 jerseys, and the price per jersey drops from 12.",
+    "faqs": [
+      {
+        "q": "Do you sell blank basketball jerseys to print shops?",
+        "a": "Yes. Tell us your print method and we will confirm the fabric suits it before you order."
+      },
+      {
+        "q": "Do different colors count toward the same discount?",
+        "a": "Yes. The discount is based on the total number of jerseys in the order."
+      }
+    ]
+  },
+  "blue-basketball-jersey": {
+    "h1": "Blue Basketball Jerseys",
+    "lead": "Team basketball jerseys in royal, navy, light blue or the exact shade your school already uses. Your team name and numbers are included, and a free proof shows the color pairing before anything is made.",
+    "faqs": [
+      {
+        "q": "Can you match our school's exact blue?",
+        "a": "Yes. Send a Pantone number or a jersey you already have, and we will match to it."
+      },
+      {
+        "q": "What number color is easiest to read on light blue?",
+        "a": "A dark color such as navy. White on light blue is hard to read from the stands."
+      }
+    ]
+  },
+  "plain-basketball-jerseys": {
+    "h1": "Plain Basketball Jerseys and Uniforms",
+    "lead": "One solid color, clear numbers and no pattern. Plain basketball jerseys are easy to read from the stands and easy to match when you add players next season. Order the jersey alone or ask for shorts to complete the uniform.",
+    "faqs": [
+      {
+        "q": "Do plain basketball jerseys come with numbers?",
+        "a": "Yes. Our plain jerseys are a solid color with numbers. For a jersey with nothing on it, choose a blank one."
+      },
+      {
+        "q": "Can we order matching plain shorts?",
+        "a": "Yes. Ask for shorts in the same quote and list both sizes for each player."
+      }
+    ]
+  }
+}
