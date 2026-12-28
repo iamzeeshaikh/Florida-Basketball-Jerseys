@@ -3,6 +3,7 @@
 // said "replace with actual form POST"). The markup, labels, validation and
 // success panel are unchanged; the submission is now actually delivered.
 import { parseMultipart, transport, fromHeader, recipients, isEmail, render, SPAM_TAG, replyAddress } from './_mail.js';
+import { guardSubmission, fileSummary } from './_guard.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -35,7 +36,7 @@ export default async function handler(req, res) {
   const suspect = !isEmail(email);
 
   const yn = (k) => (fields[k] ? 'Yes' : 'No');
-  const subject = `${suspect ? SPAM_TAG : ''}New Contact Message - Florida Basketball Jerseys`;
+  let subject = `${suspect ? SPAM_TAG : ''}New Contact Message - Florida Basketball Jerseys`;
   const rows = [
     ['Full Name', name],
     ['Email', email],
@@ -56,7 +57,11 @@ export default async function handler(req, res) {
     ['Form', 'Contact'],
   ];
 
-  try {
+  // Flood guard (api/_guard.js): see api/quote.js.
+  const guard = await guardSubmission(req, email, { form: 'Contact', rows, files: fileSummary(files) }, 'floridabasketballjerseys.com');
+  subject = guard.tag(subject);
+
+  if (guard.sendOffice) try {
     await transport().sendMail({
       from: fromHeader(),
       to: recipients('CONTACT_TO'),

@@ -28,6 +28,7 @@
  * sent it is a store anyone can buy from at any price.
  */
 import { parseMultipart, transport, fromHeader, recipients, isEmail, render, esc, SPAM_TAG, replyAddress, greetingName } from './_mail.js';
+import { guardSubmission, fileSummary } from './_guard.js';
 import { MINIMUM_QTY, CURRENCY, PRODUCTS, tierFor, tierPrice } from './_catalog.js';
 
 export const config = { api: { bodyParser: false } };
@@ -221,10 +222,13 @@ export default async function handler(req, res) {
     ['Placed from', get('page_url') || `${SITE}/checkout/`],
   ];
 
-  const subject = `${suspect ? SPAM_TAG : ''}New order ${ref} — ${money(priced.total)} — ${method.label} — Florida Basketball Jerseys`;
+  // Flood guard (api/_guard.js): no buyer copy for a test/dead domain or during
+  // a flood; flood + unusable address = nothing sent, submission logged.
+  const guard = await guardSubmission(req, email, { form: 'Order', rows, files: fileSummary(files) }, 'floridabasketballjerseys.com');
+  const subject = guard.tag(`${suspect ? SPAM_TAG : ''}New order ${ref} — ${money(priced.total)} — ${method.label} — Florida Basketball Jerseys`);
   const mail = transport();
 
-  try {
+  if (guard.sendOffice) try {
     await mail.sendMail({
       from: fromHeader(),
       to: recipients('ORDER_TO'),
@@ -245,7 +249,7 @@ export default async function handler(req, res) {
   // -- the reference, the priced lines, the payment terms -- never the text
   // the form was given, so nobody can use the checkout to send a message of
   // their choosing to an inbox of their choosing. A marked order gets none.
-  if (!suspect) {
+  if (!suspect && guard.sendBuyer) {
     try {
       await mail.sendMail({
         from: fromHeader(),

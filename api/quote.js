@@ -6,6 +6,7 @@
 // Every product enquiry carries the product name and the page it came from, so
 // the recipient always knows which jersey is being asked about.
 import { parseMultipart, transport, fromHeader, recipients, isEmail, render, SPAM_TAG, replyAddress } from './_mail.js';
+import { guardSubmission, fileSummary } from './_guard.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -102,7 +103,13 @@ export default async function handler(req, res) {
   }
   if (suspect) subject = SPAM_TAG + subject;
 
-  try {
+  // Flood guard (api/_guard.js): marks the subject, and during a flood with an
+  // unusable address sends nothing and logs the submission instead. The reply
+  // to the browser is the same either way.
+  const guard = await guardSubmission(req, email, { form: rows[rows.length - 1][1], rows, files: fileSummary(files) }, 'floridabasketballjerseys.com');
+  subject = guard.tag(subject);
+
+  if (guard.sendOffice) try {
     await transport().sendMail({
       from: fromHeader(),
       to: recipients('QUOTE_TO'),
