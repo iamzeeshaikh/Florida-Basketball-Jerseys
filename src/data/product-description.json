@@ -1305,6 +1305,48 @@
     "lede": "A sleeved basketball jersey is not a sleeveless one with sleeves added. The shoulder seam moves, the chest is cut differently to allow the arm to travel, and the fabric across the upper back has to do something it does not do on a tank. <strong>Teams that order sleeves expecting the same fit are the ones that report the jersey feels tight through the shoulder.</strong>",
     "sections": [
       {
+        "h3": "Short sleeve jersey, sleeveless jersey or shooting shirt?",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": [
+              "These three get mixed up on order forms. Decide which one you mean before asking for a design."
+            ]
+          },
+          {
+            "kind": "table",
+            "cols": [
+              "Garment",
+              "Fit",
+              "When it is worn"
+            ],
+            "rows": [
+              [
+                "Short sleeve jersey",
+                "Close through the body, sleeve to mid-bicep",
+                "Games, with a number front and back"
+              ],
+              [
+                "Sleeveless jersey",
+                "Open armhole, coolest option",
+                "Games and practice"
+              ],
+              [
+                "Shooting shirt",
+                "Loose, pulled over the jersey",
+                "Warm-ups and the bench"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": [
+              "If players want sleeves only before tip-off, a <a href=\"/product/basketball-warm-up-jerseys/\">warm-up top worn over the game jersey</a> is the better buy."
+            ]
+          }
+        ]
+      },
+      {
         "h3": "Why the pattern is different",
         "blocks": [
           {
@@ -1662,6 +1704,48 @@
     "h2": "Worn Four Times More Often, Looked At Far Less",
     "lede": "A game jersey is worn twice a week in front of an audience. A practice jersey is worn four or five times a week in front of nobody, thrown in a bag damp, and washed in whatever is available. <strong>It is a different garment doing a different job</strong>, and specifying it as a cheaper version of the game set gets it wrong in both directions.",
     "sections": [
+      {
+        "h3": "What goes into a basketball practice uniform?",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": [
+              "Some programs only need tops. Others want players in matching kit from the first drill, especially when parents or scouts watch practice. These are the three usual setups."
+            ]
+          },
+          {
+            "kind": "table",
+            "cols": [
+              "Setup",
+              "What each player gets",
+              "Suits"
+            ],
+            "rows": [
+              [
+                "Tops only",
+                "One or two practice jerseys",
+                "Rec teams that wear their own shorts"
+              ],
+              [
+                "Full practice uniform",
+                "Practice jersey and training shorts",
+                "School and club teams"
+              ],
+              [
+                "Two-color squad set",
+                "One dark and one light jersey",
+                "Teams that scrimmage at every session"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": [
+              "For the second setup, pair the jerseys with <a href=\"/product/training-basketball-shorts/\">training shorts in the same team color</a>. Keep the shorts plain and one color, so they go with either jersey."
+            ]
+          }
+        ]
+      },
       {
         "h3": "Where the money should go instead",
         "blocks": [
@@ -3561,6 +3645,58 @@
     "h2": "The Cheapest Item on the Order, and the Most Used",
     "lede": "Youth practice jerseys are worn four or five times a week by players who are hard on kit, washed by a dozen households with a dozen habits, and outgrown before they wear out. <strong>They are also the cheapest thing a youth program buys</strong>, which makes under-ordering them the strangest economy in amateur basketball.",
     "sections": [
+      {
+        "h3": "Order size for one team, two teams or a league",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": [
+              "Two jerseys per player is a sensible start. Add a couple of spares in the middle sizes for late sign-ups and lost bags."
+            ]
+          },
+          {
+            "kind": "table",
+            "cols": [
+              "Group",
+              "Players",
+              "Two each",
+              "With spares"
+            ],
+            "rows": [
+              [
+                "One small team",
+                "8",
+                "16",
+                "18"
+              ],
+              [
+                "One full team",
+                "12",
+                "24",
+                "26"
+              ],
+              [
+                "Two age groups",
+                "24",
+                "48",
+                "52"
+              ],
+              [
+                "Small league, five teams",
+                "50",
+                "100",
+                "108"
+              ]
+            ]
+          },
+          {
+            "kind": "p",
+            "text": [
+              "The youth size chart on this page lists chest and height for every size. Collect a chest measurement with each sign-up, and the order sheet is nearly done before the first practice."
+            ]
+          }
+        ]
+      },
       {
         "h3": "Two colors, and why it removes pinnies",
         "blocks": [

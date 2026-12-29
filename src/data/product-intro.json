@@ -40,5 +40,47 @@
         "a": "Yes. Ask for shorts in the same quote and list both sizes for each player."
       }
     ]
+  },
+  "basketball-practice-jerseys": {
+    "h1": "Basketball Practice Jerseys and Uniforms",
+    "lead": "Practice jerseys for teams that train several times a week. Order the squad in one color, or split it into two so scrimmage sides are set before anyone steps on the court. Numbers are optional, and adult and youth sizes can share one order of 10 or more.",
+    "faqs": [
+      {
+        "q": "Can we order a full basketball practice uniform with shorts?",
+        "a": "Yes. Add training shorts to the same order and we will match the color to the jerseys. Put both items on one quote request so one proof covers the set."
+      },
+      {
+        "q": "How should we split practice jersey colors for a squad of 12?",
+        "a": "Most teams do six and six in two colors that are easy to tell apart, one dark and one light or bright. If starters often play the bench, give every player one of each instead."
+      }
+    ]
+  },
+  "youth-practice-basketball-jerseys": {
+    "h1": "Youth Basketball Practice Jerseys",
+    "lead": "Practice jerseys cut for players from about 5 to 15, in youth XS to XL. Coaches can mix sizes freely, split the squad into two colors for scrimmages and hand the same set to next year's team. Orders start at 10 jerseys.",
+    "faqs": [
+      {
+        "q": "What size practice jersey does a 10-year-old usually wear?",
+        "a": "Usually a youth medium, which fits a 30 to 32 inch chest. Measure the chest rather than going by age, and pick the larger size when a player falls between two."
+      },
+      {
+        "q": "Can a youth league order practice jerseys for several teams together?",
+        "a": "Yes. All the teams count toward one total, so the quantity discount is based on the whole league order. Send one list with the team, color and size for each player."
+      }
+    ]
+  },
+  "short-sleeve-basketball-jerseys": {
+    "h1": "Short Sleeve Basketball Jerseys",
+    "lead": "Basketball jerseys with real sleeves, not a T-shirt with a number on it. The shoulder and upper back are cut for shooting and rebounding, and the sleeve gives you room for a logo or stripe. Team name and numbers are included.",
+    "faqs": [
+      {
+        "q": "Are short sleeve basketball jerseys the same as shooting shirts?",
+        "a": "No. A shooting shirt is a loose warm-up layer worn over the game jersey. A short sleeve jersey is the game jersey itself, with a number on it and a closer fit."
+      },
+      {
+        "q": "Can some players wear sleeves and others wear sleeveless?",
+        "a": "We can make both cuts in one design. Check your league rulebook first, because some leagues want every player in the same style."
+      }
+    ]
   }
 }
