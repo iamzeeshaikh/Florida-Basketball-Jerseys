@@ -251,13 +251,17 @@ export default async function handler(req, res) {
   // their choosing to an inbox of their choosing. A marked order gets none.
   if (!suspect && guard.sendBuyer) {
     try {
-      await mail.sendMail({
+      await Promise.race([
+        mail.sendMail({
         from: fromHeader(),
         to: email,
         subject: `Your order ${ref} — Florida Basketball Jerseys`,
         text: buyerText({ ref, name: greetingName(name), method, priced, lineText }),
         html: buyerHtml({ ref, name: greetingName(name), method, priced }),
-      });
+      }),
+        // A hanging copy must not keep the buyer waiting for an order we already have.
+        new Promise((_, reject) => { setTimeout(() => reject(new Error('buyer copy timed out')), 8000).unref(); }),
+      ]);
     } catch (err) {
       console.error('order confirmation to buyer failed:', err && err.message);
     }
